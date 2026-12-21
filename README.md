@@ -90,9 +90,3 @@ agent-workbench/
 - `python -m src.evaluate` → 意图准确率 100%，工具准确率 100%
 - 所有工具离线运行，无需外部 API 或大模型 Key
 
-## 简历描述（可直接复制）
-
-> **水利工程运维 Agent 工作台｜个人项目　2026.12**
-> - 设计并实现「意图识别 → 工具规划 → 执行 → 观察」的 Agent 主循环，以 `@tool` 装饰器注册 6 个离线工具并导出 Function Calling JSON Schema，完整记录每步 thought/action/observation 执行轨迹。
-> - 实现多轮会话记忆（滑动窗口）、API Key 鉴权与滑动窗口限流，工具异常隔离不击穿主循环；每次请求落 JSONL 结构化日志，支持请求全链路追溯。
-> - 编写评测脚本覆盖 8 个标注用例，意图与工具调用准确率均达 100%；25 个单元测试全部通过，提供 Flask API、CLI 与静态 Demo 页三种交付形态。
