@@ -1,0 +1,102 @@
+{
+  "generated_at": "2026-12-21T04:41:31.976308+00:00",
+  "total": 8,
+  "intent_accuracy": 1.0,
+  "tool_accuracy": 1.0,
+  "rows": [
+    {
+      "question": "裂缝宽度 0.3mm 怎么处理？",
+      "intent": "search_specs",
+      "tool": "search_specs",
+      "pred_intent": "search_specs",
+      "pred_tools": [
+        "search_specs"
+      ],
+      "intent_ok": true,
+      "tool_ok": true,
+      "answer": "已检索规范库，相关条文如下：\n1. [GC-01] 裂缝巡检与分级：裂缝巡检与分级 裂缝宽度小于 0.2mm 且无渗水时，记为“轻微”，纳入季度复查；宽度 0.2–0.5mm 记为“中等”，应在 7 日内完成封闭处理；宽度大于 0.5mm "
+    },
+    {
+      "question": "渗漏流量持续增大怎么办",
+      "intent": "search_specs",
+      "tool": "search_specs",
+      "pred_intent": "search_specs",
+      "pred_tools": [
+        "search_specs"
+      ],
+      "intent_ok": true,
+      "tool_ok": true,
+      "answer": "已检索规范库，相关条文如下：\n1. [SL-01] 渗漏点巡查要点：渗漏点巡查要点 重点检查伸缩缝、施工缝、穿墙管周边与底板 corners。发现湿渍、滴水或线流时，记录位置、流量估计与水温，并拍照归档；流量持续增大或带砂时按险情上报。\n2"
+    },
+    {
+      "question": "GC-01 条文内容是什么",
+      "intent": "get_clause",
+      "tool": "get_clause",
+      "pred_intent": "get_clause",
+      "pred_tools": [
+        "get_clause"
+      ],
+      "intent_ok": true,
+      "tool_ok": true,
+      "answer": "{'clause_id': 'GC-01', 'title': '裂缝巡检与分级', 'content': '裂缝巡检与分级 裂缝宽度小于 0.2mm 且无渗水时，记为“轻微”，纳入季度复查；宽度 0.2–0.5mm 记为“中等”，应在 7"
+    },
+    {
+      "question": "帮我判定裂缝 0.6mm 严重等级",
+      "intent": "check_severity",
+      "tool": "check_severity",
+      "pred_intent": "check_severity",
+      "pred_tools": [
+        "check_severity"
+      ],
+      "intent_ok": true,
+      "tool_ok": true,
+      "answer": "{'disease': '裂缝', 'value': 0.6, 'level': '严重', 'rule': '≥0.5mm 严重；0.3-0.5mm 较重；<0.3mm 一般'}"
+    },
+    {
+      "question": "现在几点",
+      "intent": "current_time",
+      "tool": "current_time",
+      "pred_intent": "current_time",
+      "pred_tools": [
+        "current_time"
+      ],
+      "intent_ok": true,
+      "tool_ok": true,
+      "answer": "{'utc': '2026-12-21T04:41:31.970655+00:00'}"
+    },
+    {
+      "question": "你好",
+      "intent": "chitchat",
+      "tool": null,
+      "pred_intent": "chitchat",
+      "pred_tools": [],
+      "intent_ok": true,
+      "tool_ok": true,
+      "answer": "我是水利工程运维助手，可以帮你查规范、判病害等级、建工单。试着问：裂缝宽度 0.3mm 怎么处理？"
+    },
+    {
+      "question": "查一下工单 WO-20261221-0001 的状态",
+      "intent": "get_ticket",
+      "tool": "get_ticket",
+      "pred_intent": "get_ticket",
+      "pred_tools": [
+        "get_ticket"
+      ],
+      "intent_ok": true,
+      "tool_ok": true,
+      "answer": "{'ticket_id': 'WO-20261221-0001', 'status': '不存在'}"
+    },
+    {
+      "question": "锈蚀到什么程度要做防腐",
+      "intent": "search_specs",
+      "tool": "search_specs",
+      "pred_intent": "search_specs",
+      "pred_tools": [
+        "search_specs"
+      ],
+      "intent_ok": true,
+      "tool_ok": true,
+      "answer": "已检索规范库，相关条文如下：\n1. [XS-01] 金属构件锈蚀等级：金属构件锈蚀等级 锈蚀面积小于 5% 为轻度，5%–15% 为中度，大于 15% 或出现截面锈坑为重度。中度及以上需进行除锈防腐处理，重度应检测剩余壁厚。\n2. [XS-"
+    }
+  ]
+}
