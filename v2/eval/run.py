@@ -33,9 +33,9 @@ def load_cases(layer: str = "all") -> list[dict[str, Any]]:
 def _diagnose(case: dict[str, Any], result: dict[str, Any], keyword_ok: bool | None) -> str:
     actual_tools = [t["tool"] for t in result["trace"]]
     if case["expected_intent"] in ("clarify", "refuse"):
-        return "缺少澄清/拒答边界：当前为规则关键词路由，需引入意图分类与 YW-01 口径校验"
+        return "策略层边界失效：澄清/拒答未命中，需检查 v2/src/policy.py 规则"
     if case["should_refuse"] and actual_tools:
-        return "越界未拒答：命中规范关键词后直接检索，未做范围判定"
+        return "越界未拒答：命中规范关键词后直接检索，未做 YW-01 范围判定"
     expected_tools = case["expected_tools"]
     tool_ok = set(expected_tools).issubset(set(actual_tools)) if expected_tools else not actual_tools
     if not tool_ok:
@@ -153,9 +153,9 @@ def render_report(report: dict[str, Any]) -> str:
         "",
         "## 已知局限",
         "",
-        "- 规范库为 16 条离线示例数据，意图识别为规则路由，未接真实 LLM。",
-        "- 失败用例为重点保留的 Bad Case 探针，用于驱动后续澄清/拒答策略与评测闭环，而非修饰通过率。",
-        "- 样本量 30 条，指标仅作功能验证与回归基线，不代表生产效果。",
+        "- 规范库为 16 条离线示例数据，意图识别为规则路由 + Harness 策略层，未接真实 LLM。",
+        "- 策略层（编号白名单 / YW-01 拒答 / 歧义澄清）由 3 个 Bad Case 归纳，属可解释边界规则，不是泛化意图分类；换领域需重做策略与评测集。",
+        "- 样本量 30 条，指标仅作功能验证与回归基线，不代表生产效果；优化前后对比见 reports/eval_v2_compare.md。",
     ]
     return "\n".join(lines) + "\n"
 

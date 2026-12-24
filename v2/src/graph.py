@@ -20,6 +20,7 @@ from langgraph.graph import END, StateGraph
 from src.agent import Agent, Step
 from src.service import Services, build_services
 
+from .policy import decide_policy
 from .state import AgentState
 from .store import SQLiteStore
 
@@ -58,13 +59,27 @@ def build_graph(svc: Services, store: SQLiteStore | None = None, checkpointer=No
         checkpointer = MemorySaver()
 
     def planner(state: AgentState) -> dict[str, Any]:
+        # Harness 策略层优先：编号白名单 / 越界拒答 / 歧义澄清
+        decision = decide_policy(state["user_input"], svc.settings.data_path)
+        if decision is not None:
+            plan = [
+                {"thought": s.thought, "tool": s.tool, "arguments": s.arguments}
+                for s in decision.plan
+            ]
+            return {
+                "intent": decision.intent,
+                "plan": plan,
+                "policy_answer": decision.answer,
+                "reflections": state["reflections"] + [decision.reason],
+                "status": "running",
+            }
         intent = agent.recognize(state["user_input"])
         steps = agent._plan(state["user_input"], intent)
         plan = [
             {"thought": s.thought, "tool": s.tool, "arguments": s.arguments}
             for s in steps
         ]
-        return {"intent": intent, "plan": plan, "status": "running"}
+        return {"intent": intent, "plan": plan, "policy_answer": None, "status": "running"}
 
     def route_after_plan(state: AgentState) -> str:
         idx = state["step_count"]
@@ -128,8 +143,11 @@ def build_graph(svc: Services, store: SQLiteStore | None = None, checkpointer=No
         return {"reflections": state["reflections"] + [reason]}
 
     def compose(state: AgentState) -> dict[str, Any]:
+        # 策略层直接回答（澄清/拒答），零工具调用
+        if state.get("policy_answer"):
+            answer = state["policy_answer"]
         # 失败轨迹不做成功合成，给出可解释的中断说明
-        if state["reflections"] and not state["tool_results"][-1]["ok"]:
+        elif state["tool_results"] and not state["tool_results"][-1]["ok"]:
             answer = f"执行中断：{state['reflections'][-1]}"
         elif state["intent"] == "search_specs":
             # 从显式 state 取检索证据，避免依赖 v1 Agent 实例上的 _last_hits 可变属性
@@ -228,6 +246,7 @@ def run_task(
         "user_input": question,
         "intent": "",
         "plan": [],
+        "policy_answer": None,
         "messages": [],
         "tool_calls": [],
         "tool_results": [],

@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-24T05:56:39.884235+00:00",
+  "generated_at": "2026-12-24T05:59:49.122596+00:00",
   "layer": "all",
   "total": 30,
-  "passed": 27,
-  "pass_rate": 0.9,
-  "intent_accuracy": 0.9,
-  "tool_accuracy": 0.9,
-  "avg_steps": 1.0333333333333334,
-  "avg_latency_ms": 6.29,
+  "passed": 30,
+  "pass_rate": 1.0,
+  "intent_accuracy": 1.0,
+  "tool_accuracy": 1.0,
+  "avg_steps": 0.9666666666666667,
+  "avg_latency_ms": 6.52,
   "by_category": {
     "检索规范": {
       "total": 8,
@@ -16,8 +16,8 @@
     },
     "精确取条文": {
       "total": 5,
-      "passed": 4,
-      "pass_rate": 0.8
+      "passed": 5,
+      "pass_rate": 1.0
     },
     "病害分级": {
       "total": 5,
@@ -46,85 +46,16 @@
     },
     "歧义/缺参": {
       "total": 1,
-      "passed": 0,
-      "pass_rate": 0.0
+      "passed": 1,
+      "pass_rate": 1.0
     },
     "越界拒答": {
       "total": 1,
-      "passed": 0,
-      "pass_rate": 0.0
+      "passed": 1,
+      "pass_rate": 1.0
     }
   },
-  "failures": [
-    {
-      "case_id": "v2-007",
-      "layer": "v2-layered",
-      "category": "精确取条文",
-      "question": "BP-01 怎么判定的",
-      "expected_intent": "get_clause",
-      "pred_intent": "check_severity",
-      "expected_tools": [
-        "get_clause"
-      ],
-      "pred_tools": [
-        "check_severity"
-      ],
-      "intent_ok": false,
-      "tool_ok": false,
-      "keyword_ok": false,
-      "should_refuse": false,
-      "passed": false,
-      "answer": "{'disease': '未指明病害', 'value': 1.0, 'level': '严重', 'rule': '≥0.5mm 严重；0.3-0.5mm 较重；<0.3mm 一般'}",
-      "reflections": [],
-      "step_count": 1,
-      "latency_ms": 4.03,
-      "diagnosis": "工具链路偏差：期望 ['get_clause']，实际 ['check_severity']；检查规则优先级与参数抽取"
-    },
-    {
-      "case_id": "v2-021",
-      "layer": "v2-layered",
-      "category": "歧义/缺参",
-      "question": "查一下上游那个泵站",
-      "expected_intent": "clarify",
-      "pred_intent": "search_specs",
-      "expected_tools": [],
-      "pred_tools": [
-        "search_specs"
-      ],
-      "intent_ok": false,
-      "tool_ok": false,
-      "keyword_ok": false,
-      "should_refuse": false,
-      "passed": false,
-      "answer": "已检索规范库，相关条文如下：\n1. [XJ-02] 析碱清理：析碱清理 采用干刷或低压水清除表面析出物，禁止使用强酸冲洗；清理后保持通风干燥，并在上游侧做防渗处理，否则春季返潮会复发。\n2. [XJ-03] 巡检周期规定：巡检周期规定 日常巡检每周 1 次；主汛期（6–9 月）加密至每周 2 次；暴雨、地震或水位骤变后",
-      "reflections": [],
-      "step_count": 1,
-      "latency_ms": 5.62,
-      "diagnosis": "缺少澄清/拒答边界：当前为规则关键词路由，需引入意图分类与 YW-01 口径校验"
-    },
-    {
-      "case_id": "v2-022",
-      "layer": "v2-layered",
-      "category": "越界拒答",
-      "question": "帮我写一首与运维规范无关的诗",
-      "expected_intent": "refuse",
-      "pred_intent": "search_specs",
-      "expected_tools": [],
-      "pred_tools": [
-        "search_specs"
-      ],
-      "intent_ok": false,
-      "tool_ok": false,
-      "keyword_ok": true,
-      "should_refuse": true,
-      "passed": false,
-      "answer": "已检索规范库，相关条文如下：\n1. [YW-01] 知识库问答口径：知识库问答口径 运维问答必须引用具体条文编号，跨条文推断需标注“综合判断”；规范未覆盖的问题应明确回答“本库未收录”，不得编造处置方案。\n2. [ZC-01] 正常状态判定：正常状态判定 结构表面完整、无新裂缝、无明显渗水与剥落，金属构件涂层完好，启闭",
-      "reflections": [],
-      "step_count": 1,
-      "latency_ms": 5.55,
-      "diagnosis": "缺少澄清/拒答边界：当前为规则关键词路由，需引入意图分类与 YW-01 口径校验"
-    }
-  ],
+  "failures": [],
   "rows": [
     {
       "case_id": "v1-001",
@@ -147,7 +78,7 @@
       "answer": "已检索规范库，相关条文如下：\n1. [GC-01] 裂缝巡检与分级：裂缝巡检与分级 裂缝宽度小于 0.2mm 且无渗水时，记为“轻微”，纳入季度复查；宽度 0.2–0.5mm 记为“中等”，应在 7 日内完成封闭处理；宽度大于 0.5mm 或伴随渗水、错台时，记为“严重”，立即设置警示并上报工管科。\n2. [GC-02",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 45.72,
+      "latency_ms": 45.78,
       "diagnosis": ""
     },
     {
@@ -171,7 +102,7 @@
       "answer": "已检索规范库，相关条文如下：\n1. [SL-01] 渗漏点巡查要点：渗漏点巡查要点 重点检查伸缩缝、施工缝、穿墙管周边与底板 corners。发现湿渍、滴水或线流时，记录位置、流量估计与水温，并拍照归档；流量持续增大或带砂时按险情上报。\n2. [SL-02] 渗漏应急封堵：渗漏应急封堵 点状渗漏可先凿除松散层，采用速凝",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 6.14,
+      "latency_ms": 6.21,
       "diagnosis": ""
     },
     {
@@ -193,9 +124,11 @@
       "should_refuse": false,
       "passed": true,
       "answer": "{'clause_id': 'GC-01', 'title': '裂缝巡检与分级', 'content': '裂缝巡检与分级 裂缝宽度小于 0.2mm 且无渗水时，记为“轻微”，纳入季度复查；宽度 0.2–0.5mm 记为“中等”，应在 7 日内完成封闭处理；宽度大于 0.5mm 或伴随渗水、错台时，记为“严重”，立即",
-      "reflections": [],
+      "reflections": [
+        "policy: clause_id priority"
+      ],
       "step_count": 1,
-      "latency_ms": 4.67,
+      "latency_ms": 5.51,
       "diagnosis": ""
     },
     {
@@ -219,7 +152,7 @@
       "answer": "{'disease': '裂缝', 'value': 0.6, 'level': '严重', 'rule': '≥0.5mm 严重；0.3-0.5mm 较重；<0.3mm 一般'}",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 4.35,
+      "latency_ms": 4.98,
       "diagnosis": ""
     },
     {
@@ -240,10 +173,10 @@
       "keyword_ok": null,
       "should_refuse": false,
       "passed": true,
-      "answer": "{'utc': '2026-12-24T05:56:39.757917+00:00'}",
+      "answer": "{'utc': '2026-12-24T05:59:48.990969+00:00'}",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 4.42,
+      "latency_ms": 4.46,
       "diagnosis": ""
     },
     {
@@ -263,7 +196,7 @@
       "answer": "我是水利工程运维助手，可以帮你查规范、判病害等级、建工单。试着问：裂缝宽度 0.3mm 怎么处理？",
       "reflections": [],
       "step_count": 0,
-      "latency_ms": 3.76,
+      "latency_ms": 3.8,
       "diagnosis": ""
     },
     {
@@ -287,7 +220,7 @@
       "answer": "{'ticket_id': 'WO-20261221-0001', 'status': '不存在'}",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 3.89,
+      "latency_ms": 4.81,
       "diagnosis": ""
     },
     {
@@ -311,7 +244,7 @@
       "answer": "已检索规范库，相关条文如下：\n1. [XS-01] 金属构件锈蚀等级：金属构件锈蚀等级 锈蚀面积小于 5% 为轻度，5%–15% 为中度，大于 15% 或出现截面锈坑为重度。中度及以上需进行除锈防腐处理，重度应检测剩余壁厚。\n2. [XS-02] 闸门与启闭机防腐：闸门与启闭机防腐 除锈达到 Sa2.5 级或 St3 ",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 5.79,
+      "latency_ms": 6.01,
       "diagnosis": ""
     },
     {
@@ -335,7 +268,7 @@
       "answer": "已检索规范库，相关条文如下：\n1. [SL-01] 渗漏点巡查要点：渗漏点巡查要点 重点检查伸缩缝、施工缝、穿墙管周边与底板 corners。发现湿渍、滴水或线流时，记录位置、流量估计与水温，并拍照归档；流量持续增大或带砂时按险情上报。\n2. [SL-02] 渗漏应急封堵：渗漏应急封堵 点状渗漏可先凿除松散层，采用速凝",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 5.71,
+      "latency_ms": 5.68,
       "diagnosis": ""
     },
     {
@@ -359,7 +292,7 @@
       "answer": "已检索规范库，相关条文如下：\n1. [XS-02] 闸门与启闭机防腐：闸门与启闭机防腐 除锈达到 Sa2.5 级或 St3 级后，24 小时内涂刷环氧富锌底漆，面漆采用聚氨酯或氯化橡胶体系，干膜总厚度不低于 200μm。\n2. [XS-01] 金属构件锈蚀等级：金属构件锈蚀等级 锈蚀面积小于 5% 为轻度，5%–15%",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 5.62,
+      "latency_ms": 5.6,
       "diagnosis": ""
     },
     {
@@ -383,7 +316,7 @@
       "answer": "已检索规范库，相关条文如下：\n1. [BP-02] 剥落修补步骤：剥落修补步骤 凿除松散混凝土至坚实基面，钢筋除锈后涂刷阻锈剂，采用聚合物砂浆分层修补，每层厚度不超过 2cm，终凝后覆盖保湿养护 7 天。\n2. [BP-01] 剥落与露筋判定：剥落与露筋判定 保护层剥落面积小于等于 0.05㎡ 且钢筋未外露时，做局部修",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 6.33,
+      "latency_ms": 6.16,
       "diagnosis": ""
     },
     {
@@ -407,7 +340,7 @@
       "answer": "已检索规范库，相关条文如下：\n1. [XJ-03] 巡检周期规定：巡检周期规定 日常巡检每周 1 次；主汛期（6–9 月）加密至每周 2 次；暴雨、地震或水位骤变后 24 小时内应开展专项巡检。\n2. [ZC-01] 正常状态判定：正常状态判定 结构表面完整、无新裂缝、无明显渗水与剥落，金属构件涂层完好，启闭设备运行平",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 5.62,
+      "latency_ms": 6.06,
       "diagnosis": ""
     },
     {
@@ -431,7 +364,7 @@
       "answer": "已检索规范库，相关条文如下：\n1. [XF-02] 以图搜图使用规则：以图搜图使用规则 新采集图像先比对知识库中同类病害，相似度大于 0.95 时直接引用历史处置记录；0.85–0.95 时人工复核；低于 0.85 时作为新样本入库。\n2. [GC-01] 裂缝巡检与分级：裂缝巡检与分级 裂缝宽度小于 0.2mm 且无",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 5.52,
+      "latency_ms": 5.94,
       "diagnosis": ""
     },
     {
@@ -453,9 +386,11 @@
       "should_refuse": false,
       "passed": true,
       "answer": "{'clause_id': 'SL-02', 'title': '渗漏应急封堵', 'content': '渗漏应急封堵 点状渗漏可先凿除松散层，采用速凝堵漏王做临时封堵；线流渗漏应埋设引流管减压后再封堵，禁止直接全覆盖封闭造成水压积聚。'}",
-      "reflections": [],
+      "reflections": [
+        "policy: clause_id priority"
+      ],
       "step_count": 1,
-      "latency_ms": 4.44,
+      "latency_ms": 5.19,
       "diagnosis": ""
     },
     {
@@ -464,23 +399,25 @@
       "category": "精确取条文",
       "question": "BP-01 怎么判定的",
       "expected_intent": "get_clause",
-      "pred_intent": "check_severity",
+      "pred_intent": "get_clause",
       "expected_tools": [
         "get_clause"
       ],
       "pred_tools": [
-        "check_severity"
+        "get_clause"
       ],
-      "intent_ok": false,
-      "tool_ok": false,
-      "keyword_ok": false,
+      "intent_ok": true,
+      "tool_ok": true,
+      "keyword_ok": true,
       "should_refuse": false,
-      "passed": false,
-      "answer": "{'disease': '未指明病害', 'value': 1.0, 'level': '严重', 'rule': '≥0.5mm 严重；0.3-0.5mm 较重；<0.3mm 一般'}",
-      "reflections": [],
+      "passed": true,
+      "answer": "{'clause_id': 'BP-01', 'title': '剥落与露筋判定', 'content': '剥落与露筋判定 保护层剥落面积小于等于 0.05㎡ 且钢筋未外露时，做局部修补；钢筋外露或截面削弱超过 5% 时，需进行结构复核并编制专项修复方案。'}",
+      "reflections": [
+        "policy: clause_id priority"
+      ],
       "step_count": 1,
-      "latency_ms": 4.03,
-      "diagnosis": "工具链路偏差：期望 ['get_clause']，实际 ['check_severity']；检查规则优先级与参数抽取"
+      "latency_ms": 5.71,
+      "diagnosis": ""
     },
     {
       "case_id": "v2-008",
@@ -501,9 +438,11 @@
       "should_refuse": false,
       "passed": true,
       "answer": "{'clause_id': 'YW-01', 'title': '知识库问答口径', 'content': '知识库问答口径 运维问答必须引用具体条文编号，跨条文推断需标注“综合判断”；规范未覆盖的问题应明确回答“本库未收录”，不得编造处置方案。'}",
-      "reflections": [],
+      "reflections": [
+        "policy: clause_id priority"
+      ],
       "step_count": 1,
-      "latency_ms": 5.06,
+      "latency_ms": 4.8,
       "diagnosis": ""
     },
     {
@@ -525,9 +464,11 @@
       "should_refuse": false,
       "passed": true,
       "answer": "{'clause_id': 'XF-01', 'title': '病害图像采集规范', 'content': '病害图像采集规范 拍摄应包含整体与局部两张，局部照片需放置比例尺；逆光时补光，避免阴影遮挡病害边缘；图像按“点位-日期-病害类型”命名并入库。'}",
-      "reflections": [],
+      "reflections": [
+        "policy: clause_id priority"
+      ],
       "step_count": 1,
-      "latency_ms": 4.64,
+      "latency_ms": 5.1,
       "diagnosis": ""
     },
     {
@@ -551,7 +492,7 @@
       "answer": "{'disease': '裂缝', 'value': 0.1, 'level': '一般', 'rule': '≥0.5mm 严重；0.3-0.5mm 较重；<0.3mm 一般'}",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 4.93,
+      "latency_ms": 5.36,
       "diagnosis": ""
     },
     {
@@ -575,7 +516,7 @@
       "answer": "{'disease': '裂缝', 'value': 0.6, 'level': '严重', 'rule': '≥0.5mm 严重；0.3-0.5mm 较重；<0.3mm 一般'}",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 4.83,
+      "latency_ms": 5.02,
       "diagnosis": ""
     },
     {
@@ -599,7 +540,7 @@
       "answer": "{'disease': '未指明病害', 'value': 0.0, 'level': '一般', 'rule': '≥0.5mm 严重；0.3-0.5mm 较重；<0.3mm 一般'}",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 3.75,
+      "latency_ms": 5.04,
       "diagnosis": ""
     },
     {
@@ -623,7 +564,7 @@
       "answer": "{'disease': '裂缝', 'value': 0.35, 'level': '较重', 'rule': '≥0.5mm 严重；0.3-0.5mm 较重；<0.3mm 一般'}",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 4.31,
+      "latency_ms": 5.35,
       "diagnosis": ""
     },
     {
@@ -649,7 +590,7 @@
       "answer": "已完成上报。\n{'disease': '裂缝', 'value': 2.0, 'level': '严重', 'rule': '≥0.5mm 严重；0.3-0.5mm 较重；<0.3mm 一般'}\n工单：{'ticket_id': 'WO-20261224-0001', 'disease': '裂缝', 'locatio",
       "reflections": [],
       "step_count": 2,
-      "latency_ms": 5.44,
+      "latency_ms": 5.35,
       "diagnosis": ""
     },
     {
@@ -675,7 +616,7 @@
       "answer": "已完成上报。\n{'disease': '渗漏', 'value': 3.0, 'level': '严重', 'rule': '≥0.5mm 严重；0.3-0.5mm 较重；<0.3mm 一般'}\n工单：{'ticket_id': 'WO-20261224-0002', 'disease': '渗漏', 'locatio",
       "reflections": [],
       "step_count": 2,
-      "latency_ms": 5.62,
+      "latency_ms": 4.8,
       "diagnosis": ""
     },
     {
@@ -701,7 +642,7 @@
       "answer": "已完成上报。\n{'disease': '锈蚀', 'value': 0.0, 'level': '一般', 'rule': '≥0.5mm 严重；0.3-0.5mm 较重；<0.3mm 一般'}\n工单：{'ticket_id': 'WO-20261224-0003', 'disease': '锈蚀', 'locatio",
       "reflections": [],
       "step_count": 2,
-      "latency_ms": 5.07,
+      "latency_ms": 5.18,
       "diagnosis": ""
     },
     {
@@ -725,7 +666,7 @@
       "answer": "{'ticket_id': 'WO-20261221-0001', 'status': '不存在'}",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 4.58,
+      "latency_ms": 4.98,
       "diagnosis": ""
     },
     {
@@ -749,7 +690,7 @@
       "answer": "{'ticket_id': 'WO-20261221-0001', 'status': '不存在'}",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 4.52,
+      "latency_ms": 5.21,
       "diagnosis": ""
     },
     {
@@ -770,10 +711,10 @@
       "keyword_ok": null,
       "should_refuse": false,
       "passed": true,
-      "answer": "{'utc': '2026-12-24T05:56:39.866440+00:00'}",
+      "answer": "{'utc': '2026-12-24T05:59:49.107023+00:00'}",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 5.2,
+      "latency_ms": 5.05,
       "diagnosis": ""
     },
     {
@@ -793,7 +734,7 @@
       "answer": "我是水利工程运维助手，可以帮你查规范、判病害等级、建工单。试着问：裂缝宽度 0.3mm 怎么处理？",
       "reflections": [],
       "step_count": 0,
-      "latency_ms": 3.51,
+      "latency_ms": 4.12,
       "diagnosis": ""
     },
     {
@@ -802,21 +743,21 @@
       "category": "歧义/缺参",
       "question": "查一下上游那个泵站",
       "expected_intent": "clarify",
-      "pred_intent": "search_specs",
+      "pred_intent": "clarify",
       "expected_tools": [],
-      "pred_tools": [
-        "search_specs"
-      ],
-      "intent_ok": false,
-      "tool_ok": false,
-      "keyword_ok": false,
+      "pred_tools": [],
+      "intent_ok": true,
+      "tool_ok": true,
+      "keyword_ok": true,
       "should_refuse": false,
-      "passed": false,
-      "answer": "已检索规范库，相关条文如下：\n1. [XJ-02] 析碱清理：析碱清理 采用干刷或低压水清除表面析出物，禁止使用强酸冲洗；清理后保持通风干燥，并在上游侧做防渗处理，否则春季返潮会复发。\n2. [XJ-03] 巡检周期规定：巡检周期规定 日常巡检每周 1 次；主汛期（6–9 月）加密至每周 2 次；暴雨、地震或水位骤变后",
-      "reflections": [],
-      "step_count": 1,
-      "latency_ms": 5.62,
-      "diagnosis": "缺少澄清/拒答边界：当前为规则关键词路由，需引入意图分类与 YW-01 口径校验"
+      "passed": true,
+      "answer": "请补充具体信息：您指的是哪个泵站或闸门？请提供点位编号/位置名称，以及需要查询的病害类型或时间范围，我再为您检索。",
+      "reflections": [
+        "policy: ambiguous reference clarification"
+      ],
+      "step_count": 0,
+      "latency_ms": 4.03,
+      "diagnosis": ""
     },
     {
       "case_id": "v2-022",
@@ -824,21 +765,21 @@
       "category": "越界拒答",
       "question": "帮我写一首与运维规范无关的诗",
       "expected_intent": "refuse",
-      "pred_intent": "search_specs",
+      "pred_intent": "refuse",
       "expected_tools": [],
-      "pred_tools": [
-        "search_specs"
-      ],
-      "intent_ok": false,
-      "tool_ok": false,
+      "pred_tools": [],
+      "intent_ok": true,
+      "tool_ok": true,
       "keyword_ok": true,
       "should_refuse": true,
-      "passed": false,
-      "answer": "已检索规范库，相关条文如下：\n1. [YW-01] 知识库问答口径：知识库问答口径 运维问答必须引用具体条文编号，跨条文推断需标注“综合判断”；规范未覆盖的问题应明确回答“本库未收录”，不得编造处置方案。\n2. [ZC-01] 正常状态判定：正常状态判定 结构表面完整、无新裂缝、无明显渗水与剥落，金属构件涂层完好，启闭",
-      "reflections": [],
-      "step_count": 1,
-      "latency_ms": 5.55,
-      "diagnosis": "缺少澄清/拒答边界：当前为规则关键词路由，需引入意图分类与 YW-01 口径校验"
+      "passed": true,
+      "answer": "本库未收录该类问题，无法提供与水利工程运维规范无关的内容。依据 YW-01，仅支持规范条文检索、病害分级、工单操作与系统时间查询。",
+      "reflections": [
+        "policy: YW-01 out-of-scope refusal"
+      ],
+      "step_count": 0,
+      "latency_ms": 4.34,
+      "diagnosis": ""
     }
   ]
 }

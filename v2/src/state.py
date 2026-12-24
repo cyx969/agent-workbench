@@ -13,6 +13,7 @@ class AgentState(TypedDict):
     user_input: str
     intent: str
     plan: list[dict]
+    policy_answer: str | None  # 策略层直接回答（澄清/拒答），为空则走常规执行与合成
     messages: list[dict]
     tool_calls: list[dict]
     tool_results: list[dict]

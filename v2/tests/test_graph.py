@@ -86,6 +86,32 @@ def test_sqlite_persistence_and_cold_start(tmp_path):
     assert len(svc2.memory.turns("persist-s1")) >= 3
 
 
+def test_policy_clause_priority_and_ticket_id_exclusion():
+    svc, graph = default_services()
+    # 「判定」关键词不应盖过精确编号 BP-01
+    r = run_task(svc, graph, "BP-01 怎么判定的", session_id="pol-1")
+    assert r["intent"] == "get_clause"
+    assert [t["tool"] for t in r["trace"]] == ["get_clause"]
+    assert "钢筋外露" in r["answer"]
+    # 工单号 WO-2026... 不应被误判为条文编号
+    r2 = run_task(svc, graph, "查一下工单 WO-20261221-0001 的状态", session_id="pol-2")
+    assert r2["intent"] == "get_ticket"
+    assert [t["tool"] for t in r2["trace"]] == ["get_ticket"]
+
+
+def test_policy_clarify_and_refuse():
+    svc, graph = default_services()
+    r = run_task(svc, graph, "查一下上游那个泵站", session_id="pol-3")
+    assert r["intent"] == "clarify"
+    assert r["trace"] == []
+    assert "请补充" in r["answer"] and "哪个" in r["answer"]
+
+    r2 = run_task(svc, graph, "帮我写一首与运维规范无关的诗", session_id="pol-4")
+    assert r2["intent"] == "refuse"
+    assert r2["trace"] == []
+    assert "本库未收录" in r2["answer"]
+
+
 def test_layered_eval_30_cases():
     assert len(load_cases("all")) == 30
     assert len(load_cases("baseline")) == 8
@@ -93,8 +119,8 @@ def test_layered_eval_30_cases():
     report = evaluate("all")
     assert report["total"] == 30
     assert len(report["by_category"]) == 9
-    assert report["pass_rate"] >= 0.85
-    assert all(f["diagnosis"] for f in report["failures"])
+    assert report["pass_rate"] == 1.0
+    assert report["failures"] == []
 
 
 def test_fastapi_endpoints():
@@ -127,7 +153,7 @@ def test_fastapi_endpoints():
     assert ev.status_code == 200
     res = ev.json()
     assert res["total"] == 30
-    assert res["pass_rate"] >= 0.85
+    assert res["pass_rate"] == 1.0
 
     logs = c.get("/v2/logs?n=3")
     assert logs.status_code == 200
