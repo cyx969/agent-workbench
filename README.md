@@ -95,7 +95,7 @@ agent-workbench/
 
 ## v2 升级路线（`v2-langgraph` 分支，开发中）
 
-> 状态：**2026.12.24 已实测通过**（LangGraph StateGraph + MemorySaver checkpoint + FastAPI + SQLite 持久化与冷启动回灌 + 30 条分层评测 + Harness 策略层与优化前后对比，全部复用 v1 组件）；MCP、异步幂等、Langfuse、真实 LLM 接入仍为待实现目标。
+> 状态：**2026.12.24 已实测通过**（LangGraph StateGraph + MemorySaver checkpoint + FastAPI + SQLite 持久化与冷启动回灌 + 30 条分层评测 + Harness 策略层与优化前后对比 + 异步任务幂等/超时重试 + Langfuse trace / JSONL 兜底，全部复用 v1 组件）；MCP、真实 LLM 接入仍为待实现目标。
 > 升级内容全部放在 `v2/` 目录，本分支根目录的 v1 代码可继续独立运行；配置与依赖以根目录 `.env.example` / `requirements.txt` 为准（已包含 v2 增量注释）。
 
 ### 架构目标
@@ -104,15 +104,17 @@ agent-workbench/
 flowchart TD
     C[Client: Flask API / CLI / Demo] --> G[Auth & RateLimit + request_id]
     G --> S[Service Layer: /task /task/async /task/{id} /eval]
-    S --> LG[LangGraph StateGraph + checkpoint]
-    LG --> P[planner: 结构化计划]
+    S --> A[AsyncTaskManager: 幂等键 + 超时 + 有限重试]
+    A --> LG[LangGraph StateGraph + checkpoint]
+    LG --> P[planner: 策略层 + 结构化计划]
     LG --> T[tool_node: @tool / MCP Client / 外部API]
     LG --> R[rag_node: 稀疏 + 稠密 + RRF + Rerank]
     LG --> M[memory_node: 短期摘要 + 长期记忆]
     LG --> RF[reflect_node: 失败归因与重试]
     LG --> GU[policy: 编号优先/澄清拒答/步数预算/写操作二次确认]
-    LG --> DB[(SQLite 状态与记忆持久化)]
-    LG --> LF[Langfuse Trace + JSONL 兜底]
+    LG --> DB[(SQLite 状态/记忆/异步任务)]
+    A --> LF[Langfuse Trace + JSONL 兜底]
+    LG --> LF
     LF --> E[Eval Runner: 30 条分层评测]
 ```
 
@@ -124,8 +126,8 @@ flowchart TD
 | 工具 | 6 个离线工具 + JSON Schema | 保留 6 个，封装 1–2 个为 MCP Server，另接 1 个外部 API 工具 |
 | 记忆 | `ConversationMemory` 6 轮滑动窗口 | ✅ 已实现：`v2/src/store.py` SQLite 持久化任务快照与全量对话历史，冷启动回灌 v1 短期窗口；长期偏好摘要待实现 |
 | 检索 | `search_specs` 内 TF-IDF top_k（见 `water-rag-assistant`） | 升级该工具为 稀疏 + Embedding/FAISS + RRF + Rerank |
-| 稳定性 | `guard.py` 鉴权、限流、工具异常隔离 | ✅ 已实现：`v2/src/policy.py` 编号白名单优先、YW-01 越界拒答、歧义澄清；复用 v1 守卫 + 步数预算。异步任务 + 超时重试 + 幂等键待实现 |
-| 可观测 | `audit.py` JSONL 审计日志 | Langfuse 全链路 trace，JSONL 保留兜底 |
+| 稳定性 | `guard.py` 鉴权、限流、工具异常隔离 | ✅ 已实现：`v2/src/policy.py` 编号白名单优先、YW-01 越界拒答、歧义澄清；`v2/src/async_tasks.py` 幂等键 + 超时 + 有限重试；复用 v1 守卫 + 步数预算 |
+| 可观测 | `audit.py` JSONL 审计日志 | ✅ 已实现：`v2/src/tracing.py` Langfuse 全链路 trace（`agent.task` + `tool.*` 子 span），无 credentials 时自动降级 `reports/traces_v2.jsonl` |
 | 评测 | 8 条标注用例（`src/evaluate.py` 硬编码） | ✅ 已实现：`v2/eval/cases.jsonl` 30 条分层集（8 baseline + 22 分层），`v2/eval/run.py` 输出分层指标、失败归因与报告，`v2/eval/compare.py` 生成优化前后对比 |
 
 ### 亲手实现清单
@@ -133,22 +135,31 @@ flowchart TD
 - [x] v1 全部模块：`src/agent.py`、`tools.py`、`memory.py`、`guard.py`、`audit.py`、`evaluate.py`、`service.py`、`config.py`
 - [x] v2：`v2/src/state.py` 显式状态定义 + `Step → AgentState` 兼容转换（`_steps_from_state`）
 - [x] v2：`v2/src/graph.py` LangGraph StateGraph、条件边、MemorySaver checkpoint、步数预算与失败归因
-- [x] v2：`v2/src/app.py` FastAPI `/v2/task`、`/v2/task/{id}`、`/v2/tasks`、`/v2/memory/{session_id}`、`/v2/eval`、`/v2/logs`，复用 v1 鉴权限流/记忆/审计
+- [x] v2：`v2/src/app.py` FastAPI `/v2/task`、`/v2/task/async`、`/v2/task/async/{id}`、`/v2/tasks/async`、`/v2/task/{id}`、`/v2/tasks`、`/v2/memory/{session_id}`、`/v2/traces`、`/v2/eval`、`/v2/logs`，复用 v1 鉴权限流/记忆/审计
 - [x] v2：`v2/src/store.py` SQLite 任务快照与长期记忆持久化，重启后按 `task_id` 恢复状态、冷启动回灌短期窗口
 - [x] v2：`v2/eval/cases.jsonl` 30 条分层评测集 + `v2/eval/run.py` 分层指标、失败归因与报告（`reports/eval_v2.md`）
 - [x] v2：`v2/src/policy.py` Harness 策略层（编号白名单优先 / YW-01 越界拒答 / 歧义澄清）+ `v2/eval/compare.py` 优化前后对比报告（`reports/eval_v2_compare.md`：90.0% → 100.0%）
+- [x] v2：`v2/src/async_tasks.py` + `v2/src/store.py` 异步任务、幂等键唯一索引、超时与有限指数退避重试（结果落 SQLite）
+- [x] v2：`v2/src/tracing.py` Langfuse trace（5.x SDK，`agent.task` + `tool.*` 子 span）+ JSONL 兜底与失败降级
 - [ ] v2：MCP Server 封装与 Client 接入
-- [ ] v2：异步任务、超时重试与幂等键
-- [ ] v2：Langfuse trace 接入
 
 ### v2 启动命令（已实测）
 
 ```bash
 pip install -r requirements.txt
+pip install -r v2/requirements.txt   # v2 增量依赖
 # v1 Flask 服务：http://127.0.0.1:5002
 python app.py
 # v2 FastAPI 服务：http://127.0.0.1:5003   Header: X-API-Key: local-dev-key
 python -m v2.src.app
+# 异步幂等提交（同 key 返回 200 回放，不重复执行）
+curl -X POST http://127.0.0.1:5003/v2/task/async \
+  -H "X-API-Key: local-dev-key" -H "Idempotency-Key: demo-001" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"裂缝宽度 0.3mm 怎么处理？","session_id":"demo"}'
+curl http://127.0.0.1:5003/v2/task/async/<task_id>
+# 追踪事件（无 Langfuse credentials 时看 JSONL 兜底）
+curl http://127.0.0.1:5003/v2/traces?n=10
 # 30 条分层评测（输出 reports/eval_v2.md 与 eval_v2.json）
 python -m v2.eval.run
 # 生成优化前后对比报告（reports/eval_v2_compare.md）
@@ -156,14 +167,19 @@ python -m v2.eval.compare
 # 或 HTTP 评测：?layer=all|baseline|v2
 curl -X POST http://127.0.0.1:5003/v2/eval
 # 全量测试
-python -m pytest tests v2/tests -q   # 35 passed
+python -m pytest tests v2/tests -q   # 40 passed
 ```
+
+### Langfuse 接入说明
+
+在 `v2/.env.example` 中填 `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` / `LANGFUSE_HOST` 并设为环境变量后，`/v2/health` 的 `tracing` 变为 `langfuse+jsonl`：每个任务上报根 `agent.task` span，每次工具调用上报 `tool.*` 子 span，附 intent、步数、反思、延迟与状态；`task_id` 经 MD5 映射为 Langfuse 要求的 32 位 hex `trace_id`。未配置或 SDK 异常时自动降级到本地 `reports/traces_v2.jsonl`（已 gitignore），主链路不受影响。
 
 ### v2 验证结果与已知局限
 
-- `python -m pytest tests v2/tests -q` → **35 passed**（v1 25 + v2 10）
+- `python -m pytest tests v2/tests -q` → **40 passed**（v1 25 + v2 15）
 - `python -m v2.eval.run` → **30 条分层评测：通过率 100.0%（30/30）**，意图准确率 100%、工具准确率 100%、平均 0.97 步 / 约 6.5 ms，详见 `reports/eval_v2.md`
 - **Harness 改进闭环**：优化前 27/30（90.0%）→ 优化后 30/30（100.0%），`v2-007`（编号优先）、`v2-021`（歧义澄清）、`v2-022`（YW-01 拒答）由策略层修复，未改评测集与 v1 业务代码，对比明细见 `reports/eval_v2_compare.md`
 - `/v2/task` 已验证单工具检索、多步 `{{prev.level}}` 注入、策略层澄清/拒答、无 API Key 返回 401；**服务重启后** `GET /v2/task/{task_id}` 从 SQLite 恢复（`source: sqlite`），`/v2/memory/{session_id}` 长期记忆可读
-- 局限：策略层为 3 个 Bad Case 归纳的可解释边界规则，不是泛化意图分类模型；checkpointer 为进程内 `MemorySaver`（重启依赖 SQLite 快照回退）；未接 MCP / 异步幂等 / Langfuse / 真实 LLM，规范库为 16 条离线示例数据，30 条样本仅作功能验证与回归基线
+- `/v2/task/async` 已验证 202 提交 / 同 key 200 回放不重复执行、超时重试与终态失败、状态落 SQLite；`/v2/traces` 可核验 `task.start → tool.span → task.end`
+- 局限：策略层为 3 个 Bad Case 归纳的可解释边界规则，不是泛化意图分类模型；checkpointer 为进程内 `MemorySaver`（重启依赖 SQLite 快照回退）；异步超时依赖执行线程返回，超时后未强行终止后台线程；`langgraph 1.3.6` 与 `langchain-community 0.3.24` 对 `langchain-core` 版本约束存在警告（当前实测全绿，后续应迁 v1 TF-IDF 到原生 sklearn 或升级 community）；未接 MCP / 真实 LLM，规范库为 16 条离线示例数据，30 条样本仅作功能验证与回归基线
 

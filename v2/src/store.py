@@ -59,6 +59,23 @@ class SQLiteStore:
                 );
                 CREATE INDEX IF NOT EXISTS idx_messages_session
                     ON messages(session_id, id);
+
+                CREATE TABLE IF NOT EXISTS async_tasks (
+                    task_id TEXT PRIMARY KEY,
+                    idempotency_key TEXT UNIQUE NOT NULL,
+                    session_id TEXT NOT NULL,
+                    question TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    max_retries INTEGER NOT NULL DEFAULT 2,
+                    timeout_s REAL NOT NULL DEFAULT 15.0,
+                    result_json TEXT,
+                    error TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_async_tasks_status
+                    ON async_tasks(status, updated_at DESC);
                 """
             )
 
@@ -134,3 +151,72 @@ class SQLiteStore:
             rows = conn.execute(sql, params).fetchall()
         result = [dict(r) for r in rows]
         return list(reversed(result)) if limit else result
+
+    # ---- 异步任务与幂等键 ----
+
+    def create_async_task(
+        self,
+        task_id: str,
+        idempotency_key: str,
+        session_id: str,
+        question: str,
+        max_retries: int = 2,
+        timeout_s: float = 15.0,
+    ) -> tuple[dict[str, Any] | None, bool]:
+        """原子幂等写入：依赖 idempotency_key UNIQUE，返回 (任务行, 是否新建)。"""
+        now = _now()
+        with self._connect() as conn:
+            cur = conn.execute(
+                """
+                INSERT OR IGNORE INTO async_tasks (
+                    task_id, idempotency_key, session_id, question, status,
+                    attempts, max_retries, timeout_s, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, 'pending', 0, ?, ?, ?, ?)
+                """,
+                (task_id, idempotency_key, session_id, question, max_retries, timeout_s, now, now),
+            )
+            created = cur.rowcount == 1
+            key = task_id if created else idempotency_key
+        row = self.get_async_task_by_key(key) if not created else self.get_async_task(task_id)
+        return row, created
+
+    def get_async_task(self, task_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM async_tasks WHERE task_id = ?", (task_id,)).fetchone()
+        return self._decode_async(row)
+
+    def get_async_task_by_key(self, idempotency_key: str) -> dict[str, Any] | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM async_tasks WHERE idempotency_key = ?", (idempotency_key,)
+            ).fetchone()
+        return self._decode_async(row)
+
+    def list_async_tasks(self, limit: int = 20) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM async_tasks ORDER BY updated_at DESC LIMIT ?", (limit,)
+            ).fetchall()
+        return [self._decode_async(r) for r in rows if r is not None]
+
+    def update_async_task(self, task_id: str, **fields: Any) -> None:
+        if not fields:
+            return
+        if "result" in fields:
+            fields["result_json"] = json.dumps(fields.pop("result"), ensure_ascii=False)
+        fields["updated_at"] = _now()
+        cols = ", ".join(f"{k} = ?" for k in fields)
+        with self._connect() as conn:
+            conn.execute(
+                f"UPDATE async_tasks SET {cols} WHERE task_id = ?",
+                (*fields.values(), task_id),
+            )
+
+    @staticmethod
+    def _decode_async(row: Any) -> dict[str, Any] | None:
+        if row is None:
+            return None
+        d = dict(row)
+        raw = d.pop("result_json", None)
+        d["result"] = json.loads(raw) if raw else None
+        return d

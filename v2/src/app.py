@@ -6,22 +6,32 @@
 
 from __future__ import annotations
 
+import json
 import os
 from typing import Any
 
 import uvicorn
 from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi.responses import JSONResponse
 
 from src.guard import AuthError, RateLimitError
 from src.service import build_services
 
 from v2.eval.run import evaluate
 
+from .async_tasks import AsyncTaskManager
 from .graph import build_graph, run_task
 from .store import SQLiteStore
+from .tracing import TraceCollector
 
 svc = build_services()
 store = SQLiteStore()
+tracer = TraceCollector()
+async_mgr = AsyncTaskManager(
+    store,
+    timeout_s=float(os.getenv("AGENT_ASYNC_TIMEOUT_S", "15")),
+    max_retries=int(os.getenv("AGENT_ASYNC_MAX_RETRIES", "2")),
+)
 graph = build_graph(svc, store=store)
 app = FastAPI(title="agent-workbench v2", version="2.0.0-dev")
 
@@ -43,6 +53,9 @@ def health() -> dict[str, Any]:
         "version": "2.0.0-dev",
         "engine": "langgraph",
         "checkpointer": "MemorySaver",
+        "tracing": tracer.backend,
+        "trace_client_error": tracer.client_error,
+        "async_pool": "ThreadPoolExecutor + SQLite idempotency",
         "tools": svc.agent.tools.names(),
     }
 
@@ -69,7 +82,63 @@ def task(
         session_id=body.get("session_id", "default"),
         task_id=body.get("task_id"),
         store=store,
+        tracer=tracer,
     )
+
+
+@app.post("/v2/task/async")
+def task_async(
+    body: dict[str, Any],
+    x_api_key: str | None = Header(default=None),
+    idempotency_key: str | None = Header(default=None),
+    client_id: str = Query(default="local"),
+) -> JSONResponse:
+    """提交异步任务；Idempotency-Key 相同则回放既有任务，不重复执行。"""
+    _guard(x_api_key, client_id)
+    question = body.get("question", "")
+    if not question:
+        raise HTTPException(status_code=400, detail="question 不能为空")
+    key = idempotency_key or body.get("idempotency_key")
+    if not key:
+        raise HTTPException(status_code=400, detail="缺少 Idempotency-Key")
+    session_id = body.get("session_id", "default")
+
+    def runner() -> dict[str, Any]:
+        return run_task(
+            svc,
+            graph,
+            question=question,
+            session_id=session_id,
+            task_id=async_mgr.get_by_key(key)["task_id"],  # type: ignore[index]
+            store=store,
+            tracer=tracer,
+        )
+
+    row = async_mgr.submit(question, key, session_id=session_id, runner=runner)
+    return JSONResponse(status_code=200 if row["replayed"] else 202, content=row)
+
+
+@app.get("/v2/task/async/{task_id}")
+def async_task_state(task_id: str) -> dict[str, Any]:
+    row = async_mgr.get(task_id)
+    if not row:
+        raise HTTPException(status_code=404, detail=f"未找到异步任务 {task_id}")
+    return row
+
+
+@app.get("/v2/tasks/async")
+def list_async_tasks(limit: int = Query(default=20, ge=1, le=100)) -> dict[str, Any]:
+    return {"tasks": async_mgr.list(limit)}
+
+
+@app.get("/v2/traces")
+def traces(n: int = Query(default=10, ge=1, le=100)) -> dict[str, Any]:
+    """读取 JSONL 兜底追踪事件，便于无 Langfuse 服务时本地核验。"""
+    if not tracer.log_path.exists():
+        return {"events": []}
+    lines = tracer.log_path.read_text(encoding="utf-8").splitlines()
+    events = [json.loads(line) for line in lines[-n:] if line.strip()]
+    return {"backend": tracer.backend, "events": events}
 
 
 @app.get("/v2/task/{task_id}")

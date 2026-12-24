@@ -23,6 +23,7 @@ from src.service import Services, build_services
 from .policy import decide_policy
 from .state import AgentState
 from .store import SQLiteStore
+from .tracing import TraceCollector
 
 
 def _resolve_args(arguments: dict[str, Any], prev_result: dict[str, Any]) -> dict[str, Any]:
@@ -229,11 +230,13 @@ def run_task(
     task_id: str | None = None,
     store: SQLiteStore | None = None,
     hydrate_memory: bool = True,
+    tracer: TraceCollector | None = None,
 ) -> dict[str, Any]:
     """执行一次任务，返回可观测结果；checkpoint 以 task_id 为 thread_id。"""
     request_id = svc.audit.new_request_id()
     tid = task_id or request_id
     start = time.perf_counter()
+    handle = tracer.trace(tid, question, session_id) if tracer is not None else None
 
     # 冷启动回灌：进程内短期记忆为空时，从 SQLite 长期记忆恢复最近 window 轮
     if store is not None and hydrate_memory and not svc.memory.turns(session_id):
@@ -260,22 +263,52 @@ def run_task(
         "status": "running",
     }
     config = {"configurable": {"thread_id": tid}}
-    graph.invoke(initial, config=config)
-    final = graph.get_state(config).values
+    try:
+        graph.invoke(initial, config=config)
+        final = graph.get_state(config).values
+        result = {
+            "task_id": tid,
+            "status": final["status"],
+            "answer": final["final_answer"] or "",
+            "intent": final["intent"],
+            "trace": final["tool_calls"],
+            "tool_results": final["tool_results"],
+            "rag_evidence": final["rag_evidence"],
+            "reflections": final["reflections"],
+            "step_count": final["step_count"],
+            "latency_ms": round((time.perf_counter() - start) * 1000, 2),
+        }
+    except Exception as exc:
+        if handle is not None:
+            handle.finish(
+                intent="",
+                status="failed",
+                answer="",
+                step_count=0,
+                reflections=[f"{type(exc).__name__}: {exc}"],
+                latency_ms=round((time.perf_counter() - start) * 1000, 2),
+            )
+        raise
+
     if store is not None:
         store.save_task(final)
-    return {
-        "task_id": tid,
-        "status": final["status"],
-        "answer": final["final_answer"] or "",
-        "intent": final["intent"],
-        "trace": final["tool_calls"],
-        "tool_results": final["tool_results"],
-        "rag_evidence": final["rag_evidence"],
-        "reflections": final["reflections"],
-        "step_count": final["step_count"],
-        "latency_ms": round((time.perf_counter() - start) * 1000, 2),
-    }
+    if handle is not None:
+        for call, res in zip(result["trace"], result["tool_results"]):
+            handle.tool_span(
+                tool=call["tool"],
+                arguments=call["arguments"],
+                ok=res["ok"],
+                observation=res["observation"],
+            )
+        handle.finish(
+            intent=result["intent"],
+            status=result["status"],
+            answer=result["answer"],
+            step_count=result["step_count"],
+            reflections=result["reflections"],
+            latency_ms=result["latency_ms"],
+        )
+    return result
 
 
 def default_services() -> tuple[Services, Any]:
