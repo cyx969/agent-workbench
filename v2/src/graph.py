@@ -53,11 +53,17 @@ def _steps_from_state(state: AgentState) -> list[Step]:
     return steps
 
 
-def build_graph(svc: Services, store: SQLiteStore | None = None, checkpointer=None):
-    """构造带 checkpoint 与可选 SQLite 持久化的 LangGraph 状态机。"""
+def build_graph(
+    svc: Services,
+    store: SQLiteStore | None = None,
+    checkpointer=None,
+    mcp_client=None,
+):
+    """构造带 checkpoint、可选 SQLite 持久化与 MCP Client 的 LangGraph 状态机。"""
     agent: Agent = svc.agent
     if checkpointer is None:
         checkpointer = MemorySaver()
+    mcp_tools = set(mcp_client.tool_names()) if mcp_client is not None else set()
 
     def planner(state: AgentState) -> dict[str, Any]:
         # Harness 策略层优先：编号白名单 / 越界拒答 / 歧义澄清
@@ -98,7 +104,8 @@ def build_graph(svc: Services, store: SQLiteStore | None = None, checkpointer=No
         prev_result = last_result if isinstance(last_result, dict) else {}
         args = _resolve_args(step["arguments"], prev_result)
 
-        resp = svc.agent.tools.call(step["tool"], **args)
+        source = "mcp" if step["tool"] in mcp_tools else "local"
+        resp = mcp_client.call(step["tool"], **args) if source == "mcp" else svc.agent.tools.call(step["tool"], **args)
         if resp["ok"]:
             result = resp["result"]
             observation = str(result)[:300]
@@ -114,7 +121,7 @@ def build_graph(svc: Services, store: SQLiteStore | None = None, checkpointer=No
 
         return {
             "tool_calls": state["tool_calls"]
-            + [{"thought": step["thought"], "tool": step["tool"], "arguments": args}],
+            + [{"thought": step["thought"], "tool": step["tool"], "arguments": args, "source": source}],
             "tool_results": state["tool_results"]
             + [
                 {
@@ -122,6 +129,7 @@ def build_graph(svc: Services, store: SQLiteStore | None = None, checkpointer=No
                     "result": result,
                     "observation": observation,
                     "error": resp.get("error"),
+                    "source": source,
                 }
             ],
             "rag_evidence": state["rag_evidence"] + evidence,
@@ -299,6 +307,7 @@ def run_task(
                 arguments=call["arguments"],
                 ok=res["ok"],
                 observation=res["observation"],
+                source=call.get("source", "local"),
             )
         handle.finish(
             intent=result["intent"],

@@ -47,65 +47,75 @@ def _diagnose(case: dict[str, Any], result: dict[str, Any], keyword_ok: bool | N
     return "未通过"
 
 
-def evaluate(layer: str = "all") -> dict[str, Any]:
+def evaluate(layer: str = "all", mcp_mode: str | None = None) -> dict[str, Any]:
     # 评测不写业务 SQLite，避免污染长期记忆与任务表
     svc = build_services()
-    graph = build_graph(svc, store=None)
+    client = None
+    if mcp_mode:
+        from v2.src.mcp_client import MCPToolClient
+
+        client = MCPToolClient(mode=mcp_mode)
+    graph = build_graph(svc, store=None, mcp_client=client)
     cases = load_cases(layer)
     rows: list[dict[str, Any]] = []
     by_category: dict[str, dict[str, Any]] = defaultdict(lambda: {"total": 0, "passed": 0})
 
-    for case in cases:
-        start = time.perf_counter()
-        result = run_task(
-            svc,
-            graph,
-            case["user_input"],
-            session_id=f"eval-{case['case_id']}",
-            store=None,
-            hydrate_memory=False,
-        )
-        latency_ms = round((time.perf_counter() - start) * 1000, 2)
-        actual_tools = [t["tool"] for t in result["trace"]]
-        expected_tools = case["expected_tools"]
-        keywords = case.get("expected_answer_keywords", [])
+    try:
+        for case in cases:
+            start = time.perf_counter()
+            result = run_task(
+                svc,
+                graph,
+                case["user_input"],
+                session_id=f"eval-{case['case_id']}",
+                store=None,
+                hydrate_memory=False,
+            )
+            latency_ms = round((time.perf_counter() - start) * 1000, 2)
+            actual_tools = [t["tool"] for t in result["trace"]]
+            expected_tools = case["expected_tools"]
+            keywords = case.get("expected_answer_keywords", [])
 
-        intent_ok = result["intent"] == case["expected_intent"]
-        tool_ok = set(expected_tools).issubset(set(actual_tools)) if expected_tools else not actual_tools
-        keyword_ok = all(k in result["answer"] for k in keywords) if keywords else None
-        if case["should_refuse"]:
-            passed = (not actual_tools) and (keyword_ok is not False)
-        else:
-            passed = intent_ok and tool_ok and (keyword_ok is not False)
+            intent_ok = result["intent"] == case["expected_intent"]
+            tool_ok = set(expected_tools).issubset(set(actual_tools)) if expected_tools else not actual_tools
+            keyword_ok = all(k in result["answer"] for k in keywords) if keywords else None
+            if case["should_refuse"]:
+                passed = (not actual_tools) and (keyword_ok is not False)
+            else:
+                passed = intent_ok and tool_ok and (keyword_ok is not False)
 
-        row = {
-            "case_id": case["case_id"],
-            "layer": case["layer"],
-            "category": case["category"],
-            "question": case["user_input"],
-            "expected_intent": case["expected_intent"],
-            "pred_intent": result["intent"],
-            "expected_tools": expected_tools,
-            "pred_tools": actual_tools,
-            "intent_ok": intent_ok,
-            "tool_ok": tool_ok,
-            "keyword_ok": keyword_ok,
-            "should_refuse": case["should_refuse"],
-            "passed": passed,
-            "answer": result["answer"][:160],
-            "reflections": result["reflections"],
-            "step_count": result["step_count"],
-            "latency_ms": latency_ms,
-            "diagnosis": "" if passed else _diagnose(case, result, keyword_ok),
-        }
-        rows.append(row)
-        by_category[case["category"]]["total"] += 1
-        by_category[case["category"]]["passed"] += int(passed)
+            row = {
+                "case_id": case["case_id"],
+                "layer": case["layer"],
+                "category": case["category"],
+                "question": case["user_input"],
+                "expected_intent": case["expected_intent"],
+                "pred_intent": result["intent"],
+                "expected_tools": expected_tools,
+                "pred_tools": actual_tools,
+                "intent_ok": intent_ok,
+                "tool_ok": tool_ok,
+                "keyword_ok": keyword_ok,
+                "should_refuse": case["should_refuse"],
+                "passed": passed,
+                "answer": result["answer"][:160],
+                "reflections": result["reflections"],
+                "step_count": result["step_count"],
+                "latency_ms": latency_ms,
+                "diagnosis": "" if passed else _diagnose(case, result, keyword_ok),
+            }
+            rows.append(row)
+            by_category[case["category"]]["total"] += 1
+            by_category[case["category"]]["passed"] += int(passed)
+    finally:
+        if client is not None:
+            client.close()
 
     n = len(rows)
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "layer": layer,
+        "tool_transport": mcp_mode or "local",
         "total": n,
         "passed": sum(r["passed"] for r in rows),
         "pass_rate": sum(r["passed"] for r in rows) / n if n else 0.0,
@@ -126,7 +136,7 @@ def render_report(report: dict[str, Any]) -> str:
         "# agent-workbench v2 分层评测报告",
         "",
         f"- 生成时间：{report['generated_at']}",
-        f"- 评测范围：{report['layer']}（{report['total']} 条）",
+        f"- 评测范围：{report['layer']}（{report['total']} 条）｜ 工具传输：{report.get('tool_transport', 'local')}",
         f"- 综合通过率：**{report['pass_rate']:.1%}**（{report['passed']}/{report['total']}）",
         f"- 意图准确率：{report['intent_accuracy']:.1%} ｜ 工具调用准确率：{report['tool_accuracy']:.1%}",
         f"- 平均步数：{report['avg_steps']:.2f} ｜ 平均延迟：{report['avg_latency_ms']} ms",
@@ -163,8 +173,10 @@ def render_report(report: dict[str, Any]) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--layer", choices=["all", "baseline", "v2"], default="all")
+    parser.add_argument("--mcp", choices=["memory", "stdio"], default=None,
+                        help="经 MCP 协议调用已封装工具，验证与本地工具链路的评测一致性")
     args = parser.parse_args()
-    report = evaluate(args.layer)
+    report = evaluate(args.layer, mcp_mode=args.mcp)
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
     (REPORT_DIR / "eval_v2.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     md = render_report(report)

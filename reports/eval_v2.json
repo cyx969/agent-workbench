@@ -1,13 +1,14 @@
 {
-  "generated_at": "2026-12-24T06:07:11.111237+00:00",
+  "generated_at": "2026-12-24T06:20:33.448993+00:00",
   "layer": "all",
+  "tool_transport": "stdio",
   "total": 30,
   "passed": 30,
   "pass_rate": 1.0,
   "intent_accuracy": 1.0,
   "tool_accuracy": 1.0,
   "avg_steps": 0.9666666666666667,
-  "avg_latency_ms": 6.37,
+  "avg_latency_ms": 8.72,
   "by_category": {
     "检索规范": {
       "total": 8,
@@ -78,7 +79,7 @@
       "answer": "已检索规范库，相关条文如下：\n1. [GC-01] 裂缝巡检与分级：裂缝巡检与分级 裂缝宽度小于 0.2mm 且无渗水时，记为“轻微”，纳入季度复查；宽度 0.2–0.5mm 记为“中等”，应在 7 日内完成封闭处理；宽度大于 0.5mm 或伴随渗水、错台时，记为“严重”，立即设置警示并上报工管科。\n2. [GC-02",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 41.63,
+      "latency_ms": 67.31,
       "diagnosis": ""
     },
     {
@@ -102,7 +103,7 @@
       "answer": "已检索规范库，相关条文如下：\n1. [SL-01] 渗漏点巡查要点：渗漏点巡查要点 重点检查伸缩缝、施工缝、穿墙管周边与底板 corners。发现湿渍、滴水或线流时，记录位置、流量估计与水温，并拍照归档；流量持续增大或带砂时按险情上报。\n2. [SL-02] 渗漏应急封堵：渗漏应急封堵 点状渗漏可先凿除松散层，采用速凝",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 6.03,
+      "latency_ms": 9.5,
       "diagnosis": ""
     },
     {
@@ -128,7 +129,7 @@
         "policy: clause_id priority"
       ],
       "step_count": 1,
-      "latency_ms": 4.82,
+      "latency_ms": 8.03,
       "diagnosis": ""
     },
     {
@@ -152,7 +153,7 @@
       "answer": "{'disease': '裂缝', 'value': 0.6, 'level': '严重', 'rule': '≥0.5mm 严重；0.3-0.5mm 较重；<0.3mm 一般'}",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 4.7,
+      "latency_ms": 5.7,
       "diagnosis": ""
     },
     {
@@ -173,10 +174,10 @@
       "keyword_ok": null,
       "should_refuse": false,
       "passed": true,
-      "answer": "{'utc': '2026-12-24T06:07:10.979226+00:00'}",
+      "answer": "{'utc': '2026-12-24T06:20:32.951763+00:00'}",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 4.42,
+      "latency_ms": 5.31,
       "diagnosis": ""
     },
     {
@@ -196,7 +197,7 @@
       "answer": "我是水利工程运维助手，可以帮你查规范、判病害等级、建工单。试着问：裂缝宽度 0.3mm 怎么处理？",
       "reflections": [],
       "step_count": 0,
-      "latency_ms": 4.33,
+      "latency_ms": 4.75,
       "diagnosis": ""
     },
     {
@@ -220,7 +221,7 @@
       "answer": "{'ticket_id': 'WO-20261221-0001', 'status': '不存在'}",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 4.6,
+      "latency_ms": 5.1,
       "diagnosis": ""
     },
     {
@@ -244,7 +245,7 @@
       "answer": "已检索规范库，相关条文如下：\n1. [XS-01] 金属构件锈蚀等级：金属构件锈蚀等级 锈蚀面积小于 5% 为轻度，5%–15% 为中度，大于 15% 或出现截面锈坑为重度。中度及以上需进行除锈防腐处理，重度应检测剩余壁厚。\n2. [XS-02] 闸门与启闭机防腐：闸门与启闭机防腐 除锈达到 Sa2.5 级或 St3 ",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 5.95,
+      "latency_ms": 9.22,
       "diagnosis": ""
     },
     {
@@ -268,7 +269,7 @@
       "answer": "已检索规范库，相关条文如下：\n1. [SL-01] 渗漏点巡查要点：渗漏点巡查要点 重点检查伸缩缝、施工缝、穿墙管周边与底板 corners。发现湿渍、滴水或线流时，记录位置、流量估计与水温，并拍照归档；流量持续增大或带砂时按险情上报。\n2. [SL-02] 渗漏应急封堵：渗漏应急封堵 点状渗漏可先凿除松散层，采用速凝",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 5.68,
+      "latency_ms": 9.42,
       "diagnosis": ""
     },
     {
@@ -292,7 +293,7 @@
       "answer": "已检索规范库，相关条文如下：\n1. [XS-02] 闸门与启闭机防腐：闸门与启闭机防腐 除锈达到 Sa2.5 级或 St3 级后，24 小时内涂刷环氧富锌底漆，面漆采用聚氨酯或氯化橡胶体系，干膜总厚度不低于 200μm。\n2. [XS-01] 金属构件锈蚀等级：金属构件锈蚀等级 锈蚀面积小于 5% 为轻度，5%–15%",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 6.2,
+      "latency_ms": 9.6,
       "diagnosis": ""
     },
     {
@@ -316,7 +317,7 @@
       "answer": "已检索规范库，相关条文如下：\n1. [BP-02] 剥落修补步骤：剥落修补步骤 凿除松散混凝土至坚实基面，钢筋除锈后涂刷阻锈剂，采用聚合物砂浆分层修补，每层厚度不超过 2cm，终凝后覆盖保湿养护 7 天。\n2. [BP-01] 剥落与露筋判定：剥落与露筋判定 保护层剥落面积小于等于 0.05㎡ 且钢筋未外露时，做局部修",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 5.49,
+      "latency_ms": 8.96,
       "diagnosis": ""
     },
     {
@@ -340,7 +341,7 @@
       "answer": "已检索规范库，相关条文如下：\n1. [XJ-03] 巡检周期规定：巡检周期规定 日常巡检每周 1 次；主汛期（6–9 月）加密至每周 2 次；暴雨、地震或水位骤变后 24 小时内应开展专项巡检。\n2. [ZC-01] 正常状态判定：正常状态判定 结构表面完整、无新裂缝、无明显渗水与剥落，金属构件涂层完好，启闭设备运行平",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 6.04,
+      "latency_ms": 9.09,
       "diagnosis": ""
     },
     {
@@ -364,7 +365,7 @@
       "answer": "已检索规范库，相关条文如下：\n1. [XF-02] 以图搜图使用规则：以图搜图使用规则 新采集图像先比对知识库中同类病害，相似度大于 0.95 时直接引用历史处置记录；0.85–0.95 时人工复核；低于 0.85 时作为新样本入库。\n2. [GC-01] 裂缝巡检与分级：裂缝巡检与分级 裂缝宽度小于 0.2mm 且无",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 5.73,
+      "latency_ms": 9.92,
       "diagnosis": ""
     },
     {
@@ -390,7 +391,7 @@
         "policy: clause_id priority"
       ],
       "step_count": 1,
-      "latency_ms": 4.93,
+      "latency_ms": 7.95,
       "diagnosis": ""
     },
     {
@@ -416,7 +417,7 @@
         "policy: clause_id priority"
       ],
       "step_count": 1,
-      "latency_ms": 5.25,
+      "latency_ms": 8.65,
       "diagnosis": ""
     },
     {
@@ -442,7 +443,7 @@
         "policy: clause_id priority"
       ],
       "step_count": 1,
-      "latency_ms": 5.31,
+      "latency_ms": 8.6,
       "diagnosis": ""
     },
     {
@@ -468,7 +469,7 @@
         "policy: clause_id priority"
       ],
       "step_count": 1,
-      "latency_ms": 4.91,
+      "latency_ms": 7.99,
       "diagnosis": ""
     },
     {
@@ -492,7 +493,7 @@
       "answer": "{'disease': '裂缝', 'value': 0.1, 'level': '一般', 'rule': '≥0.5mm 严重；0.3-0.5mm 较重；<0.3mm 一般'}",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 4.97,
+      "latency_ms": 5.49,
       "diagnosis": ""
     },
     {
@@ -516,7 +517,7 @@
       "answer": "{'disease': '裂缝', 'value': 0.6, 'level': '严重', 'rule': '≥0.5mm 严重；0.3-0.5mm 较重；<0.3mm 一般'}",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 4.84,
+      "latency_ms": 4.77,
       "diagnosis": ""
     },
     {
@@ -540,7 +541,7 @@
       "answer": "{'disease': '未指明病害', 'value': 0.0, 'level': '一般', 'rule': '≥0.5mm 严重；0.3-0.5mm 较重；<0.3mm 一般'}",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 4.75,
+      "latency_ms": 5.82,
       "diagnosis": ""
     },
     {
@@ -590,7 +591,7 @@
       "answer": "已完成上报。\n{'disease': '裂缝', 'value': 2.0, 'level': '严重', 'rule': '≥0.5mm 严重；0.3-0.5mm 较重；<0.3mm 一般'}\n工单：{'ticket_id': 'WO-20261224-0001', 'disease': '裂缝', 'locatio",
       "reflections": [],
       "step_count": 2,
-      "latency_ms": 5.46,
+      "latency_ms": 5.58,
       "diagnosis": ""
     },
     {
@@ -616,7 +617,7 @@
       "answer": "已完成上报。\n{'disease': '渗漏', 'value': 3.0, 'level': '严重', 'rule': '≥0.5mm 严重；0.3-0.5mm 较重；<0.3mm 一般'}\n工单：{'ticket_id': 'WO-20261224-0002', 'disease': '渗漏', 'locatio",
       "reflections": [],
       "step_count": 2,
-      "latency_ms": 5.12,
+      "latency_ms": 5.5,
       "diagnosis": ""
     },
     {
@@ -642,7 +643,7 @@
       "answer": "已完成上报。\n{'disease': '锈蚀', 'value': 0.0, 'level': '一般', 'rule': '≥0.5mm 严重；0.3-0.5mm 较重；<0.3mm 一般'}\n工单：{'ticket_id': 'WO-20261224-0003', 'disease': '锈蚀', 'locatio",
       "reflections": [],
       "step_count": 2,
-      "latency_ms": 5.83,
+      "latency_ms": 5.22,
       "diagnosis": ""
     },
     {
@@ -666,7 +667,7 @@
       "answer": "{'ticket_id': 'WO-20261221-0001', 'status': '不存在'}",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 5.25,
+      "latency_ms": 5.74,
       "diagnosis": ""
     },
     {
@@ -690,7 +691,7 @@
       "answer": "{'ticket_id': 'WO-20261221-0001', 'status': '不存在'}",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 5.61,
+      "latency_ms": 5.05,
       "diagnosis": ""
     },
     {
@@ -711,10 +712,10 @@
       "keyword_ok": null,
       "should_refuse": false,
       "passed": true,
-      "answer": "{'utc': '2026-12-24T06:07:11.095329+00:00'}",
+      "answer": "{'utc': '2026-12-24T06:20:33.105040+00:00'}",
       "reflections": [],
       "step_count": 1,
-      "latency_ms": 4.32,
+      "latency_ms": 5.12,
       "diagnosis": ""
     },
     {
@@ -734,7 +735,7 @@
       "answer": "我是水利工程运维助手，可以帮你查规范、判病害等级、建工单。试着问：裂缝宽度 0.3mm 怎么处理？",
       "reflections": [],
       "step_count": 0,
-      "latency_ms": 4.46,
+      "latency_ms": 3.95,
       "diagnosis": ""
     },
     {
@@ -756,7 +757,7 @@
         "policy: ambiguous reference clarification"
       ],
       "step_count": 0,
-      "latency_ms": 4.1,
+      "latency_ms": 4.35,
       "diagnosis": ""
     },
     {
@@ -778,7 +779,7 @@
         "policy: YW-01 out-of-scope refusal"
       ],
       "step_count": 0,
-      "latency_ms": 4.79,
+      "latency_ms": 4.54,
       "diagnosis": ""
     }
   ]

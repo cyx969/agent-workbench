@@ -130,6 +130,7 @@ class TraceHandle:
         arguments: dict[str, Any],
         ok: bool,
         observation: str,
+        source: str = "local",
     ) -> None:
         self.collector._write(
             {
@@ -138,6 +139,7 @@ class TraceHandle:
                 "task_id": self.task_id,
                 "trace_id": self.trace_id,
                 "tool": tool,
+                "source": source,
                 "arguments": arguments,
                 "ok": ok,
                 "observation": observation[:300],
@@ -149,7 +151,7 @@ class TraceHandle:
                     name=f"tool.{tool}",
                     as_type="tool",
                     input=arguments,
-                    metadata={"ok": ok},
+                    metadata={"ok": ok, "source": source},
                     level="DEFAULT" if ok else "ERROR",
                 )
                 span.update(output={"observation": observation[:300]})

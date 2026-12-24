@@ -11,9 +11,10 @@ fastapi>=0.115.0
 uvicorn>=0.30.0
 httpx>=0.27.0
 langfuse>=5.0.0
+mcp>=1.0.0
+pydantic>=2.11.0,<2.12.0
 
 # === v2 后续目标（当前代码未启用，按需安装） ===
-# mcp>=1.0.0
 # sqlalchemy>=2.0.0
 # redis>=5.0.0
 # python-dotenv>=1.0.0

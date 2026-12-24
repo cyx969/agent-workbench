@@ -21,6 +21,7 @@ from v2.eval.run import evaluate
 
 from .async_tasks import AsyncTaskManager
 from .graph import build_graph, run_task
+from .mcp_client import MCPToolClient
 from .store import SQLiteStore
 from .tracing import TraceCollector
 
@@ -32,7 +33,18 @@ async_mgr = AsyncTaskManager(
     timeout_s=float(os.getenv("AGENT_ASYNC_TIMEOUT_S", "15")),
     max_retries=int(os.getenv("AGENT_ASYNC_MAX_RETRIES", "2")),
 )
-graph = build_graph(svc, store=store)
+
+# MCP Client：memory（进程内 MCP 协议）/ stdio（独立子进程）/ off（仅本地 v1 工具）
+MCP_MODE = os.getenv("MCP_MODE", "memory")
+mcp_client = None
+mcp_error = None
+if MCP_MODE != "off":
+    try:
+        mcp_client = MCPToolClient(mode=MCP_MODE)
+    except Exception as exc:
+        mcp_error = f"{type(exc).__name__}: {exc}"
+
+graph = build_graph(svc, store=store, mcp_client=mcp_client)
 app = FastAPI(title="agent-workbench v2", version="2.0.0-dev")
 
 
@@ -56,6 +68,11 @@ def health() -> dict[str, Any]:
         "tracing": tracer.backend,
         "trace_client_error": tracer.client_error,
         "async_pool": "ThreadPoolExecutor + SQLite idempotency",
+        "mcp": {
+            "mode": MCP_MODE,
+            "tools": mcp_client.tool_names() if mcp_client else [],
+            "error": mcp_error,
+        },
         "tools": svc.agent.tools.names(),
     }
 
@@ -63,6 +80,16 @@ def health() -> dict[str, Any]:
 @app.get("/v2/tools")
 def tools() -> dict[str, Any]:
     return {"tools": svc.agent.tools.schemas()}
+
+
+@app.get("/v2/mcp/tools")
+def mcp_tools() -> dict[str, Any]:
+    """查看通过 MCP 协议暴露/接入的工具及其 JSON Schema。"""
+    return {
+        "mode": MCP_MODE,
+        "tools": mcp_client.list_tools() if mcp_client else [],
+        "error": mcp_error,
+    }
 
 
 @app.post("/v2/task")

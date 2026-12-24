@@ -95,7 +95,7 @@ agent-workbench/
 
 ## v2 升级路线（`v2-langgraph` 分支，开发中）
 
-> 状态：**2026.12.24 已实测通过**（LangGraph StateGraph + MemorySaver checkpoint + FastAPI + SQLite 持久化与冷启动回灌 + 30 条分层评测 + Harness 策略层与优化前后对比 + 异步任务幂等/超时重试 + Langfuse trace / JSONL 兜底，全部复用 v1 组件）；MCP、真实 LLM 接入仍为待实现目标。
+> 状态：**2026.12.24 已实测通过**（LangGraph StateGraph + MemorySaver checkpoint + FastAPI + SQLite 持久化与冷启动回灌 + 30 条分层评测 + Harness 策略层与优化前后对比 + 异步任务幂等/超时重试 + Langfuse trace / JSONL 兜底 + MCP Server/Client 双传输接入，全部复用 v1 组件）；真实 LLM 接入仍为待实现目标。
 > 升级内容全部放在 `v2/` 目录，本分支根目录的 v1 代码可继续独立运行；配置与依赖以根目录 `.env.example` / `requirements.txt` 为准（已包含 v2 增量注释）。
 
 ### 架构目标
@@ -107,7 +107,7 @@ flowchart TD
     S --> A[AsyncTaskManager: 幂等键 + 超时 + 有限重试]
     A --> LG[LangGraph StateGraph + checkpoint]
     LG --> P[planner: 策略层 + 结构化计划]
-    LG --> T[tool_node: @tool / MCP Client / 外部API]
+    LG --> T[tool_node: MCP Client 或本地 @tool 混合路由]
     LG --> R[rag_node: 稀疏 + 稠密 + RRF + Rerank]
     LG --> M[memory_node: 短期摘要 + 长期记忆]
     LG --> RF[reflect_node: 失败归因与重试]
@@ -123,7 +123,7 @@ flowchart TD
 | 维度 | v1（根目录已实现） | v2 目标 |
 |---|---|---|
 | 编排 | LangChain `@tool` 手写主循环 | ✅ 已实现：LangGraph StateGraph + MemorySaver checkpoint + 条件边 + 步数预算 + 失败归因 |
-| 工具 | 6 个离线工具 + JSON Schema | 保留 6 个，封装 1–2 个为 MCP Server，另接 1 个外部 API 工具 |
+| 工具 | 6 个离线工具 + JSON Schema | ✅ 已实现：2 个规范工具封装为 MCP Server（`v2/mcp_server.py`），`v2/src/mcp_client.py` 以 memory/stdio 双传输接入 LangGraph，与其余 4 个本地工具混合路由；外部 API 工具待接 |
 | 记忆 | `ConversationMemory` 6 轮滑动窗口 | ✅ 已实现：`v2/src/store.py` SQLite 持久化任务快照与全量对话历史，冷启动回灌 v1 短期窗口；长期偏好摘要待实现 |
 | 检索 | `search_specs` 内 TF-IDF top_k（见 `water-rag-assistant`） | 升级该工具为 稀疏 + Embedding/FAISS + RRF + Rerank |
 | 稳定性 | `guard.py` 鉴权、限流、工具异常隔离 | ✅ 已实现：`v2/src/policy.py` 编号白名单优先、YW-01 越界拒答、歧义澄清；`v2/src/async_tasks.py` 幂等键 + 超时 + 有限重试；复用 v1 守卫 + 步数预算 |
@@ -141,7 +141,7 @@ flowchart TD
 - [x] v2：`v2/src/policy.py` Harness 策略层（编号白名单优先 / YW-01 越界拒答 / 歧义澄清）+ `v2/eval/compare.py` 优化前后对比报告（`reports/eval_v2_compare.md`：90.0% → 100.0%）
 - [x] v2：`v2/src/async_tasks.py` + `v2/src/store.py` 异步任务、幂等键唯一索引、超时与有限指数退避重试（结果落 SQLite）
 - [x] v2：`v2/src/tracing.py` Langfuse trace（5.x SDK，`agent.task` + `tool.*` 子 span）+ JSONL 兜底与失败降级
-- [ ] v2：MCP Server 封装与 Client 接入
+- [x] v2：`v2/mcp_server.py` 封装 `search_specs` / `get_clause` 为 MCP Server；`v2/src/mcp_client.py` memory/stdio 双传输接入，`tool_calls.source` 标注 mcp/local，评测三传输一致（30/30）
 
 ### v2 启动命令（已实测）
 
@@ -160,15 +160,25 @@ curl -X POST http://127.0.0.1:5003/v2/task/async \
 curl http://127.0.0.1:5003/v2/task/async/<task_id>
 # 追踪事件（无 Langfuse credentials 时看 JSONL 兜底）
 curl http://127.0.0.1:5003/v2/traces?n=10
+# MCP：独立 stdio 模式启动 Server（默认 MCP_MODE=memory 进程内协议会话）
+MCP_MODE=stdio python -m v2.src.app
+curl http://127.0.0.1:5003/v2/mcp/tools
+python -m v2.mcp_server   # 也可作为独立 MCP Server 供外部客户端接入
 # 30 条分层评测（输出 reports/eval_v2.md 与 eval_v2.json）
 python -m v2.eval.run
+# 经 MCP 协议复测，验证与本地工具链路一致
+python -m v2.eval.run --mcp memory     # 或 --mcp stdio
 # 生成优化前后对比报告（reports/eval_v2_compare.md）
 python -m v2.eval.compare
 # 或 HTTP 评测：?layer=all|baseline|v2
 curl -X POST http://127.0.0.1:5003/v2/eval
 # 全量测试
-python -m pytest tests v2/tests -q   # 40 passed
+python -m pytest tests v2/tests -q   # 45 passed
 ```
+
+### MCP 接入说明
+
+`v2/mcp_server.py` 用 FastMCP 把 v1 `ToolRegistry` 中的 `search_specs` / `get_clause` 按 MCP 协议暴露，可直接 `python -m v2.mcp_server`（stdio）供外部 MCP 客户端连接。`v2/src/mcp_client.py` 支持 `memory`（进程内 MCP 协议会话）与 `stdio`（跨进程子进程）两种传输，启动时由 `MCP_MODE` 控制；命中 MCP 工具列表的调用走 `MCPToolClient.call()`，其余仍走本地 v1 注册表，`tool_calls.source` 与 trace 事件标注 `mcp` / `local`；MCP 初始化失败时自动降级为本地工具，不中断服务。
 
 ### Langfuse 接入说明
 
@@ -176,10 +186,11 @@ python -m pytest tests v2/tests -q   # 40 passed
 
 ### v2 验证结果与已知局限
 
-- `python -m pytest tests v2/tests -q` → **40 passed**（v1 25 + v2 15）
+- `python -m pytest tests v2/tests -q` → **45 passed**（v1 25 + v2 20）
 - `python -m v2.eval.run` → **30 条分层评测：通过率 100.0%（30/30）**，意图准确率 100%、工具准确率 100%、平均 0.97 步 / 约 6.5 ms，详见 `reports/eval_v2.md`
 - **Harness 改进闭环**：优化前 27/30（90.0%）→ 优化后 30/30（100.0%），`v2-007`（编号优先）、`v2-021`（歧义澄清）、`v2-022`（YW-01 拒答）由策略层修复，未改评测集与 v1 业务代码，对比明细见 `reports/eval_v2_compare.md`
 - `/v2/task` 已验证单工具检索、多步 `{{prev.level}}` 注入、策略层澄清/拒答、无 API Key 返回 401；**服务重启后** `GET /v2/task/{task_id}` 从 SQLite 恢复（`source: sqlite`），`/v2/memory/{session_id}` 长期记忆可读
 - `/v2/task/async` 已验证 202 提交 / 同 key 200 回放不重复执行、超时重试与终态失败、状态落 SQLite；`/v2/traces` 可核验 `task.start → tool.span → task.end`
-- 局限：策略层为 3 个 Bad Case 归纳的可解释边界规则，不是泛化意图分类模型；checkpointer 为进程内 `MemorySaver`（重启依赖 SQLite 快照回退）；异步超时依赖执行线程返回，超时后未强行终止后台线程；`langgraph 1.3.6` 与 `langchain-community 0.3.24` 对 `langchain-core` 版本约束存在警告（当前实测全绿，后续应迁 v1 TF-IDF 到原生 sklearn 或升级 community）；未接 MCP / 真实 LLM，规范库为 16 条离线示例数据，30 条样本仅作功能验证与回归基线
+- MCP 接入已验证 memory / stdio 双传输、`/v2/mcp/tools` 工具 Schema、混合路由与评测一致性：`python -m v2.eval.run`、`--mcp memory`、`--mcp stdio` 均 **30/30（100%）**，平均延迟 6.39 / 7.40 / 8.72 ms
+- 局限：策略层为 3 个 Bad Case 归纳的可解释边界规则，不是泛化意图分类模型；checkpointer 为进程内 `MemorySaver`（重启依赖 SQLite 快照回退）；异步超时依赖执行线程返回，超时后未强行终止后台线程；`mcp 1.19.0` 依赖 pydantic 2.11.x 内部 API，需锁定 `pydantic>=2.11.0,<2.12.0`，且 `langgraph 1.3.6` 与 `langchain-community 0.3.24` 对 `langchain-core` 版本约束存在警告（当前实测全绿，后续应迁 v1 TF-IDF 到原生 sklearn 或升级 community）；未接真实 LLM 与外部 API 工具，规范库为 16 条离线示例数据，30 条样本仅作功能验证与回归基线
 
