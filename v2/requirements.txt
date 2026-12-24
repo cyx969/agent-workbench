@@ -1,3 +1,11 @@
+# v2 依赖：前 5 行为 v1 运行必需（勿删），下方为 v2 升级目标增量
+langchain-core>=0.3.0
+langchain-community>=0.3.0
+scikit-learn>=1.4.0
+flask>=3.0.0
+pytest>=8.0.0
+
+# === v2 新增（开发中） ===
 langgraph>=0.2.0
 langchain>=0.3.0
 fastapi>=0.115.0
@@ -7,5 +15,4 @@ mcp>=1.0.0
 langfuse>=2.50.0
 sqlalchemy>=2.0.0
 redis>=5.0.0
-pytest>=8.0.0
 python-dotenv>=1.0.0

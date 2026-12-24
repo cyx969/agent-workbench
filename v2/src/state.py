@@ -1,4 +1,9 @@
-"""LangGraph 状态定义（v2 骨架）。"""
+"""LangGraph 状态定义（v2 骨架）。
+
+与 v1 的衔接：v1 `src/agent.py` 的 Step / AgentResult 保存每步
+thought / tool / arguments / observation，v2 的 tool_calls / tool_results /
+messages 应作为其超集，并提供 Step -> AgentState 的兼容转换，避免两套轨迹结构并行。
+"""
 from typing import TypedDict
 
 

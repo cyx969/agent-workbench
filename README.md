@@ -73,7 +73,8 @@ agent-workbench/
 ├── data/ops_specs.md       # 示例规范库（16 条，非真实工程标准）
 ├── tests/                  # 25 个单元测试
 ├── demo/index.html         # 静态演示页
-└── reports/                # 评测报告与请求日志
+├── reports/                # 评测报告与请求日志
+└── v2/                     # v2-langgraph 分支升级骨架（开发中，不影响 v1 运行）
 ```
 
 ## 核心设计
@@ -89,4 +90,65 @@ agent-workbench/
 - `python -m pytest tests -q` → **25 passed**
 - `python -m src.evaluate` → 意图准确率 100%，工具准确率 100%
 - 所有工具离线运行，无需外部 API 或大模型 Key
+
+---
+
+## v2 升级路线（`v2-langgraph` 分支，开发中）
+
+> 状态：**2026.12.24 初始化骨架** — 下列「v2 目标」为待实现项，完成前请勿作为已交付成果写入简历。
+> 升级内容全部放在 `v2/` 目录，本分支根目录的 v1 代码可继续独立运行；配置与依赖以根目录 `.env.example` / `requirements.txt` 为准（已包含 v2 增量注释）。
+
+### 架构目标
+
+```mermaid
+flowchart TD
+    C[Client: Flask API / CLI / Demo] --> G[Auth & RateLimit + request_id]
+    G --> S[Service Layer: /task /task/async /task/{id} /eval]
+    S --> LG[LangGraph StateGraph + checkpoint]
+    LG --> P[planner: 结构化计划]
+    LG --> T[tool_node: @tool / MCP Client / 外部API]
+    LG --> R[rag_node: 稀疏 + 稠密 + RRF + Rerank]
+    LG --> M[memory_node: 短期摘要 + 长期记忆]
+    LG --> RF[reflect_node: 失败归因与重试]
+    LG --> GU[policy: 步数/token预算/写操作二次确认]
+    LG --> DB[(SQLite 状态与记忆持久化)]
+    LG --> LF[Langfuse Trace + JSONL 兜底]
+    LF --> E[Eval Runner: 30 条分层评测]
+```
+
+### 升级对照（v1 现状 → v2 目标）
+
+| 维度 | v1（根目录已实现） | v2 目标 |
+|---|---|---|
+| 编排 | LangChain `@tool` 手写主循环 | LangGraph StateGraph + checkpoint + 条件边 + 步数/预算约束 |
+| 工具 | 6 个离线工具 + JSON Schema | 保留 6 个，封装 1–2 个为 MCP Server，另接 1 个外部 API 工具 |
+| 记忆 | `ConversationMemory` 6 轮滑动窗口 | 在其基础上扩展 SQLite 持久化：短期摘要 + 长期任务状态与偏好 |
+| 检索 | `search_specs` 内 TF-IDF top_k（见 `water-rag-assistant`） | 升级该工具为 稀疏 + Embedding/FAISS + RRF + Rerank |
+| 稳定性 | `guard.py` 鉴权、限流、工具异常隔离 | 复用 v1 守卫，新增 `policy.py` 做异步任务 + 超时重试 + 幂等键 + 写操作二次确认 |
+| 可观测 | `audit.py` JSONL 审计日志 | Langfuse 全链路 trace，JSONL 保留兜底 |
+| 评测 | 8 条标注用例（`src/evaluate.py` 硬编码） | `v2/eval/cases.jsonl` 外置分层评测集，先迁移 v1 的 8 条作 baseline，再扩到 30 条 |
+
+### 亲手实现清单
+
+- [x] v1 全部模块：`src/agent.py`、`tools.py`、`memory.py`、`guard.py`、`audit.py`、`evaluate.py`、`service.py`、`config.py`
+- [ ] v2：`v2/src/state.py` 状态定义与节点骨架（已建，待补 `Step → AgentState` 兼容转换）
+- [ ] v2：LangGraph 编排与 checkpoint 恢复
+- [ ] v2：MCP Server 封装与 Client 接入
+- [ ] v2：SQLite 记忆持久化
+- [ ] v2：异步任务、超时重试与幂等键（`policy.py`）
+- [ ] v2：Langfuse trace 接入
+- [ ] v2：30 条分层评测集与优化前后对比报告
+
+### v2 启动命令（待实现后补真实命令）
+
+```bash
+# 根目录 README 上方命令仍可直接运行 v1
+python -m src.app          # v2 目标：FastAPI 服务（待实现）
+python -m eval.run --report reports/eval.md   # v2 目标：分层评测（待实现）
+python -m pytest tests -q
+```
+
+### v2 评测与已知局限
+
+`v2/eval/cases.jsonl` 当前含 8 条从 `src/evaluate.py` 迁移的 v1 baseline + 3 条分层 schema 示例（`v2-demo-*`，非真实标注数据）。完成后的对比报告将写入 `reports/`，包含：任务成功率、工具调用准确率、Hit@1、MRR@3、P95 延迟、平均 token 成本。v1 的 8 条用例样本量有限、规范库为离线示例数据，尚未接真实 LLM 与长程多步任务。
 
