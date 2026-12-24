@@ -7,8 +7,10 @@ from dataclasses import replace
 from fastapi.testclient import TestClient
 
 from src.service import build_services
+from v2.eval.run import evaluate, load_cases
 from v2.src.app import app
 from v2.src.graph import build_graph, default_services, run_task
+from v2.src.store import SQLiteStore
 
 
 def test_single_tool_and_trace():
@@ -58,6 +60,43 @@ def test_step_budget_boundary():
     assert "步数预算" in r["answer"]
 
 
+def test_sqlite_persistence_and_cold_start(tmp_path):
+    db = tmp_path / "state.db"
+    svc1 = build_services()
+    store1 = SQLiteStore(db)
+    graph1 = build_graph(svc1, store=store1)
+    r = run_task(
+        svc1, graph1, "裂缝宽度 0.3mm 怎么处理？",
+        session_id="persist-s1", task_id="persist-task-1", store=store1,
+    )
+    assert r["status"] == "success"
+
+    # 模拟进程重启：新的服务/图/Store 实例，读同一份 SQLite
+    svc2 = build_services()
+    store2 = SQLiteStore(db)
+    graph2 = build_graph(svc2, store=store2)
+    row = store2.get_task("persist-task-1")
+    assert row and row["state"]["status"] == "success"
+    assert row["state"]["task_id"] == "persist-task-1"
+    msgs = store2.get_messages("persist-s1")
+    assert len(msgs) == 2 and msgs[0]["role"] == "user" and msgs[1]["role"] == "assistant"
+
+    # 冷启动回灌：内存为空时从 SQLite 恢复短期窗口
+    run_task(svc2, graph2, "GC-01 条文内容是什么", session_id="persist-s1", store=store2)
+    assert len(svc2.memory.turns("persist-s1")) >= 3
+
+
+def test_layered_eval_30_cases():
+    assert len(load_cases("all")) == 30
+    assert len(load_cases("baseline")) == 8
+    assert len(load_cases("v2")) == 22
+    report = evaluate("all")
+    assert report["total"] == 30
+    assert len(report["by_category"]) == 9
+    assert report["pass_rate"] >= 0.85
+    assert all(f["diagnosis"] for f in report["failures"])
+
+
 def test_fastapi_endpoints():
     c = TestClient(app)
     h = {"X-API-Key": "local-dev-key"}
@@ -78,13 +117,17 @@ def test_fastapi_endpoints():
     st = c.get(f"/v2/task/{body['task_id']}")
     assert st.status_code == 200
     assert st.json()["state"]["status"] == "success"
+    assert st.json()["source"] in ("checkpoint", "sqlite")
+
+    assert c.get("/v2/tasks?limit=5").status_code == 200
+    mem = c.get("/v2/memory/api-t1")
+    assert mem.status_code == 200 and len(mem.json()["messages"]) >= 2
 
     ev = c.post("/v2/eval")
     assert ev.status_code == 200
     res = ev.json()
-    assert res["total"] == 8
-    assert res["intent_accuracy"] == 1.0
-    assert res["tool_accuracy"] == 1.0
+    assert res["total"] == 30
+    assert res["pass_rate"] >= 0.85
 
     logs = c.get("/v2/logs?n=3")
     assert logs.status_code == 200

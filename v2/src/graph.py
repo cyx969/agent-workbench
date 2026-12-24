@@ -21,6 +21,7 @@ from src.agent import Agent, Step
 from src.service import Services, build_services
 
 from .state import AgentState
+from .store import SQLiteStore
 
 
 def _resolve_args(arguments: dict[str, Any], prev_result: dict[str, Any]) -> dict[str, Any]:
@@ -50,9 +51,11 @@ def _steps_from_state(state: AgentState) -> list[Step]:
     return steps
 
 
-def build_graph(svc: Services):
-    """构造带 MemorySaver checkpoint 的 LangGraph 状态机。"""
+def build_graph(svc: Services, store: SQLiteStore | None = None, checkpointer=None):
+    """构造带 checkpoint 与可选 SQLite 持久化的 LangGraph 状态机。"""
     agent: Agent = svc.agent
+    if checkpointer is None:
+        checkpointer = MemorySaver()
 
     def planner(state: AgentState) -> dict[str, Any]:
         intent = agent.recognize(state["user_input"])
@@ -144,6 +147,10 @@ def build_graph(svc: Services):
 
         svc.memory.add(state["session_id"], "user", state["user_input"])
         svc.memory.add(state["session_id"], "assistant", answer)
+        if store is not None:
+            store.append_message(state["session_id"], "user", state["user_input"])
+            store.append_message(state["session_id"], "assistant", answer)
+            store.save_task(state)
         svc.audit.log(
             {
                 "request_id": state["task_id"],
@@ -159,6 +166,8 @@ def build_graph(svc: Services):
         return {"final_answer": answer, "status": "success"}
 
     def budget_exceeded(state: AgentState) -> dict[str, Any]:
+        if store is not None:
+            store.save_task(state)
         return {
             "final_answer": f"已超出步数预算（max_steps={state['max_steps']}），终止执行。",
             "reflections": state["reflections"] + ["step budget exceeded"],
@@ -191,7 +200,7 @@ def build_graph(svc: Services):
     builder.add_edge("reflect", "compose")
     builder.add_edge("compose", END)
     builder.add_edge("budget_exceeded", END)
-    return builder.compile(checkpointer=MemorySaver())
+    return builder.compile(checkpointer=checkpointer)
 
 
 def run_task(
@@ -200,11 +209,19 @@ def run_task(
     question: str,
     session_id: str = "default",
     task_id: str | None = None,
+    store: SQLiteStore | None = None,
+    hydrate_memory: bool = True,
 ) -> dict[str, Any]:
     """执行一次任务，返回可观测结果；checkpoint 以 task_id 为 thread_id。"""
     request_id = svc.audit.new_request_id()
     tid = task_id or request_id
     start = time.perf_counter()
+
+    # 冷启动回灌：进程内短期记忆为空时，从 SQLite 长期记忆恢复最近 window 轮
+    if store is not None and hydrate_memory and not svc.memory.turns(session_id):
+        limit = svc.settings.memory_window * 2
+        for turn in store.get_messages(session_id, limit=limit):
+            svc.memory.add(session_id, turn["role"], turn["content"])
     initial: AgentState = {
         "task_id": tid,
         "session_id": session_id,
@@ -226,6 +243,8 @@ def run_task(
     config = {"configurable": {"thread_id": tid}}
     graph.invoke(initial, config=config)
     final = graph.get_state(config).values
+    if store is not None:
+        store.save_task(final)
     return {
         "task_id": tid,
         "status": final["status"],
@@ -241,6 +260,6 @@ def run_task(
 
 
 def default_services() -> tuple[Services, Any]:
-    """便捷入口：返回 (v1 装配好的服务, v2 编译好的图)。"""
+    """便捷入口：返回 (v1 装配好的服务, v2 编译好的图)，默认启用 SQLite 持久化。"""
     svc = build_services()
-    return svc, build_graph(svc)
+    return svc, build_graph(svc, store=SQLiteStore())

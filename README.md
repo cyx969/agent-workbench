@@ -95,7 +95,7 @@ agent-workbench/
 
 ## v2 升级路线（`v2-langgraph` 分支，开发中）
 
-> 状态：**2026.12.24 最小可运行版已实测通过**（LangGraph StateGraph + MemorySaver checkpoint + FastAPI + 条件边 + 步数预算 + 失败归因，全部复用 v1 组件）；MCP、SQLite 持久化、异步幂等、Langfuse、30 条分层评测仍为待实现目标，请勿提前写入简历。
+> 状态：**2026.12.24 已实测通过**（LangGraph StateGraph + MemorySaver checkpoint + FastAPI + SQLite 持久化与冷启动回灌 + 30 条分层评测与失败归因，全部复用 v1 组件）；MCP、异步幂等、Langfuse、真实 LLM 接入仍为待实现目标。
 > 升级内容全部放在 `v2/` 目录，本分支根目录的 v1 代码可继续独立运行；配置与依赖以根目录 `.env.example` / `requirements.txt` 为准（已包含 v2 增量注释）。
 
 ### 架构目标
@@ -122,23 +122,23 @@ flowchart TD
 |---|---|---|
 | 编排 | LangChain `@tool` 手写主循环 | ✅ 已实现：LangGraph StateGraph + MemorySaver checkpoint + 条件边 + 步数预算 + 失败归因 |
 | 工具 | 6 个离线工具 + JSON Schema | 保留 6 个，封装 1–2 个为 MCP Server，另接 1 个外部 API 工具 |
-| 记忆 | `ConversationMemory` 6 轮滑动窗口 | 在其基础上扩展 SQLite 持久化：短期摘要 + 长期任务状态与偏好 |
+| 记忆 | `ConversationMemory` 6 轮滑动窗口 | ✅ 已实现：`v2/src/store.py` SQLite 持久化任务快照与全量对话历史，冷启动回灌 v1 短期窗口；长期偏好摘要待实现 |
 | 检索 | `search_specs` 内 TF-IDF top_k（见 `water-rag-assistant`） | 升级该工具为 稀疏 + Embedding/FAISS + RRF + Rerank |
 | 稳定性 | `guard.py` 鉴权、限流、工具异常隔离 | 复用 v1 守卫，新增 `policy.py` 做异步任务 + 超时重试 + 幂等键 + 写操作二次确认 |
 | 可观测 | `audit.py` JSONL 审计日志 | Langfuse 全链路 trace，JSONL 保留兜底 |
-| 评测 | 8 条标注用例（`src/evaluate.py` 硬编码） | `v2/eval/cases.jsonl` 外置分层评测集，先迁移 v1 的 8 条作 baseline，再扩到 30 条 |
+| 评测 | 8 条标注用例（`src/evaluate.py` 硬编码） | ✅ 已实现：`v2/eval/cases.jsonl` 30 条分层集（8 baseline + 22 分层），`v2/eval/run.py` 输出分层指标、失败归因与 Markdown/JSON 报告 |
 
 ### 亲手实现清单
 
 - [x] v1 全部模块：`src/agent.py`、`tools.py`、`memory.py`、`guard.py`、`audit.py`、`evaluate.py`、`service.py`、`config.py`
 - [x] v2：`v2/src/state.py` 显式状态定义 + `Step → AgentState` 兼容转换（`_steps_from_state`）
 - [x] v2：`v2/src/graph.py` LangGraph StateGraph、条件边、MemorySaver checkpoint、步数预算与失败归因
-- [x] v2：`v2/src/app.py` FastAPI `/v2/task`、`/v2/task/{id}`、`/v2/eval`、`/v2/logs`，复用 v1 鉴权限流/记忆/审计
+- [x] v2：`v2/src/app.py` FastAPI `/v2/task`、`/v2/task/{id}`、`/v2/tasks`、`/v2/memory/{session_id}`、`/v2/eval`、`/v2/logs`，复用 v1 鉴权限流/记忆/审计
+- [x] v2：`v2/src/store.py` SQLite 任务快照与长期记忆持久化，重启后按 `task_id` 恢复状态、冷启动回灌短期窗口
+- [x] v2：`v2/eval/cases.jsonl` 30 条分层评测集 + `v2/eval/run.py` 分层指标、失败归因与报告（`reports/eval_v2.md`）
 - [ ] v2：MCP Server 封装与 Client 接入
-- [ ] v2：SQLite 记忆持久化
 - [ ] v2：异步任务、超时重试与幂等键（`policy.py`）
 - [ ] v2：Langfuse trace 接入
-- [ ] v2：30 条分层评测集与优化前后对比报告
 
 ### v2 启动命令（已实测）
 
@@ -148,17 +148,19 @@ pip install -r requirements.txt
 python app.py
 # v2 FastAPI 服务：http://127.0.0.1:5003   Header: X-API-Key: local-dev-key
 python -m v2.src.app
-# HTTP 评测（跑 8 条 v1 baseline）
+# 30 条分层评测（输出 reports/eval_v2.md 与 eval_v2.json）
+python -m v2.eval.run
+# 或 HTTP 评测：?layer=all|baseline|v2
 curl -X POST http://127.0.0.1:5003/v2/eval
 # 全量测试
-python -m pytest tests v2/tests -q   # 31 passed
+python -m pytest tests v2/tests -q   # 33 passed
 ```
 
 ### v2 验证结果与已知局限
 
-- `python -m pytest tests v2/tests -q` → **31 passed**（v1 25 + v2 6）
-- `/v2/eval` → 8 条 baseline 意图准确率 100%、工具准确率 100%（8/8 功能验证，样本量有限）
-- `/v2/task` 已验证单工具检索、多步 `{{prev.level}}` 注入、checkpoint 按 `task_id` 回查、无 API Key 返回 401
-- `v2/eval/cases.jsonl` 含 8 条迁移的 v1 baseline + 3 条分层 schema 示例（`v2-demo-*`，非真实标注数据）
-- 局限：checkpointer 为进程内 `MemorySaver`（重启即失）；未接 MCP / SQLite / 异步幂等 / Langfuse / 真实 LLM，规范库为离线示例数据
+- `python -m pytest tests v2/tests -q` → **33 passed**（v1 25 + v2 8）
+- `python -m v2.eval.run` → **30 条分层评测：通过率 90.0%（27/30）**，意图准确率 90.0%、工具准确率 90.0%、平均 1.03 步 / 约 6–30 ms，详见 `reports/eval_v2.md`
+- 3 个失败用例为有意保留的 Bad Case 探针：`v2-007`（规则优先级冲突，含编号与「判定」误命中分级）、`v2-021`（歧义缺参未追问）、`v2-022`（越界未拒答），均带归因，用于驱动后续 Harness 改进
+- `/v2/task` 已验证单工具检索、多步 `{{prev.level}}` 注入、无 API Key 返回 401；**服务重启后** `GET /v2/task/{task_id}` 从 SQLite 恢复（`source: sqlite`），`/v2/memory/{session_id}` 长期记忆可读
+- 局限：checkpointer 为进程内 `MemorySaver`（进程内恢复快，重启后依赖 SQLite 快照回退）；未接 MCP / 异步幂等 / Langfuse / 真实 LLM，规范库为 16 条离线示例数据
 

@@ -6,10 +6,7 @@
 
 from __future__ import annotations
 
-import json
 import os
-import time
-from pathlib import Path
 from typing import Any
 
 import uvicorn
@@ -18,13 +15,15 @@ from fastapi import FastAPI, Header, HTTPException, Query
 from src.guard import AuthError, RateLimitError
 from src.service import build_services
 
+from v2.eval.run import evaluate
+
 from .graph import build_graph, run_task
+from .store import SQLiteStore
 
 svc = build_services()
-graph = build_graph(svc)
+store = SQLiteStore()
+graph = build_graph(svc, store=store)
 app = FastAPI(title="agent-workbench v2", version="2.0.0-dev")
-
-CASES_PATH = Path(__file__).resolve().parents[1] / "eval" / "cases.jsonl"
 
 
 def _guard(api_key: str | None, client_id: str) -> None:
@@ -69,53 +68,37 @@ def task(
         question=question,
         session_id=body.get("session_id", "default"),
         task_id=body.get("task_id"),
+        store=store,
     )
 
 
 @app.get("/v2/task/{task_id}")
 def task_state(task_id: str) -> dict[str, Any]:
+    """优先读进程内 checkpoint，未命中则从 SQLite 恢复（跨进程/重启可用）。"""
     config = {"configurable": {"thread_id": task_id}}
     snapshot = graph.get_state(config)
-    if not snapshot.values:
-        raise HTTPException(status_code=404, detail=f"未找到任务 {task_id}")
-    return {"task_id": task_id, "status": snapshot.values["status"], "state": snapshot.values}
+    if snapshot.values:
+        return {"task_id": task_id, "source": "checkpoint", "status": snapshot.values["status"], "state": snapshot.values}
+    row = store.get_task(task_id)
+    if row:
+        return {"task_id": task_id, "source": "sqlite", "status": row["status"], "state": row["state"]}
+    raise HTTPException(status_code=404, detail=f"未找到任务 {task_id}")
+
+
+@app.get("/v2/tasks")
+def list_tasks(limit: int = Query(default=20, ge=1, le=100)) -> dict[str, Any]:
+    return {"tasks": store.list_tasks(limit)}
+
+
+@app.get("/v2/memory/{session_id}")
+def session_memory(session_id: str, limit: int = Query(default=50, ge=1, le=200)) -> dict[str, Any]:
+    return {"session_id": session_id, "messages": store.get_messages(session_id, limit=limit)}
 
 
 @app.post("/v2/eval")
-def evaluate_v2() -> dict[str, Any]:
-    """跑 v2/eval/cases.jsonl 中从 v1 迁移的 8 条 baseline，输出 intent/tool 准确率。"""
-    cases = [
-        json.loads(line)
-        for line in CASES_PATH.read_text(encoding="utf-8").splitlines()
-        if line.strip() and json.loads(line)["case_id"].startswith("v1-")
-    ]
-    rows = []
-    for c in cases:
-        result = run_task(svc, graph, c["user_input"], session_id=f"eval-{c['case_id']}")
-        actual_tools = [t["tool"] for t in result["trace"]]
-        expected_tools = c["expected_tools"]
-        intent_ok = result["intent"] == c["expected_intent"]
-        tool_ok = set(expected_tools).issubset(set(actual_tools)) if expected_tools else not actual_tools
-        rows.append(
-            {
-                "case_id": c["case_id"],
-                "question": c["user_input"],
-                "expected_intent": c["expected_intent"],
-                "pred_intent": result["intent"],
-                "expected_tools": expected_tools,
-                "pred_tools": actual_tools,
-                "intent_ok": intent_ok,
-                "tool_ok": tool_ok,
-                "reflections": result["reflections"],
-            }
-        )
-    n = len(rows)
-    return {
-        "total": n,
-        "intent_accuracy": sum(r["intent_ok"] for r in rows) / n if n else 0.0,
-        "tool_accuracy": sum(r["tool_ok"] for r in rows) / n if n else 0.0,
-        "rows": rows,
-    }
+def evaluate_v2(layer: str = Query(default="all", pattern="^(all|baseline|v2)$")) -> dict[str, Any]:
+    """跑 v2/eval/cases.jsonl 分层评测，返回分层指标与失败归因。"""
+    return evaluate(layer)
 
 
 @app.get("/v2/logs")
