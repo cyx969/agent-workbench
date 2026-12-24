@@ -1,0 +1,20 @@
+# v2 依赖：前 5 行为 v1 运行必需（勿删），下方为 v2 已启用增量
+langchain-core>=0.3.0
+langchain-community>=0.3.0
+scikit-learn>=1.4.0
+flask>=3.0.0
+pytest>=8.0.0
+
+# === v2 已启用并实测 ===
+langgraph>=0.2.0
+fastapi>=0.115.0
+uvicorn>=0.30.0
+httpx>=0.27.0
+langfuse>=5.0.0
+mcp>=1.0.0
+pydantic>=2.11.0,<2.12.0
+
+# === v2 后续目标（当前代码未启用，按需安装） ===
+# sqlalchemy>=2.0.0
+# redis>=5.0.0
+# python-dotenv>=1.0.0
