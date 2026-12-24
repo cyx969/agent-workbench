@@ -74,7 +74,7 @@ agent-workbench/
 ├── tests/                  # 25 个单元测试
 ├── demo/index.html         # 静态演示页
 ├── reports/                # 评测报告与请求日志
-└── v2/                     # v2-langgraph 分支升级骨架（开发中，不影响 v1 运行）
+└── v2/                     # v2-langgraph 分支升级实现（LangGraph + FastAPI，不影响 v1 运行）
 ```
 
 ## 核心设计
@@ -95,7 +95,7 @@ agent-workbench/
 
 ## v2 升级路线（`v2-langgraph` 分支，开发中）
 
-> 状态：**2026.12.24 初始化骨架** — 下列「v2 目标」为待实现项，完成前请勿作为已交付成果写入简历。
+> 状态：**2026.12.24 最小可运行版已实测通过**（LangGraph StateGraph + MemorySaver checkpoint + FastAPI + 条件边 + 步数预算 + 失败归因，全部复用 v1 组件）；MCP、SQLite 持久化、异步幂等、Langfuse、30 条分层评测仍为待实现目标，请勿提前写入简历。
 > 升级内容全部放在 `v2/` 目录，本分支根目录的 v1 代码可继续独立运行；配置与依赖以根目录 `.env.example` / `requirements.txt` 为准（已包含 v2 增量注释）。
 
 ### 架构目标
@@ -120,7 +120,7 @@ flowchart TD
 
 | 维度 | v1（根目录已实现） | v2 目标 |
 |---|---|---|
-| 编排 | LangChain `@tool` 手写主循环 | LangGraph StateGraph + checkpoint + 条件边 + 步数/预算约束 |
+| 编排 | LangChain `@tool` 手写主循环 | ✅ 已实现：LangGraph StateGraph + MemorySaver checkpoint + 条件边 + 步数预算 + 失败归因 |
 | 工具 | 6 个离线工具 + JSON Schema | 保留 6 个，封装 1–2 个为 MCP Server，另接 1 个外部 API 工具 |
 | 记忆 | `ConversationMemory` 6 轮滑动窗口 | 在其基础上扩展 SQLite 持久化：短期摘要 + 长期任务状态与偏好 |
 | 检索 | `search_specs` 内 TF-IDF top_k（见 `water-rag-assistant`） | 升级该工具为 稀疏 + Embedding/FAISS + RRF + Rerank |
@@ -131,24 +131,34 @@ flowchart TD
 ### 亲手实现清单
 
 - [x] v1 全部模块：`src/agent.py`、`tools.py`、`memory.py`、`guard.py`、`audit.py`、`evaluate.py`、`service.py`、`config.py`
-- [ ] v2：`v2/src/state.py` 状态定义与节点骨架（已建，待补 `Step → AgentState` 兼容转换）
-- [ ] v2：LangGraph 编排与 checkpoint 恢复
+- [x] v2：`v2/src/state.py` 显式状态定义 + `Step → AgentState` 兼容转换（`_steps_from_state`）
+- [x] v2：`v2/src/graph.py` LangGraph StateGraph、条件边、MemorySaver checkpoint、步数预算与失败归因
+- [x] v2：`v2/src/app.py` FastAPI `/v2/task`、`/v2/task/{id}`、`/v2/eval`、`/v2/logs`，复用 v1 鉴权限流/记忆/审计
 - [ ] v2：MCP Server 封装与 Client 接入
 - [ ] v2：SQLite 记忆持久化
 - [ ] v2：异步任务、超时重试与幂等键（`policy.py`）
 - [ ] v2：Langfuse trace 接入
 - [ ] v2：30 条分层评测集与优化前后对比报告
 
-### v2 启动命令（待实现后补真实命令）
+### v2 启动命令（已实测）
 
 ```bash
-# 根目录 README 上方命令仍可直接运行 v1
-python -m src.app          # v2 目标：FastAPI 服务（待实现）
-python -m eval.run --report reports/eval.md   # v2 目标：分层评测（待实现）
-python -m pytest tests -q
+pip install -r requirements.txt
+# v1 Flask 服务：http://127.0.0.1:5002
+python app.py
+# v2 FastAPI 服务：http://127.0.0.1:5003   Header: X-API-Key: local-dev-key
+python -m v2.src.app
+# HTTP 评测（跑 8 条 v1 baseline）
+curl -X POST http://127.0.0.1:5003/v2/eval
+# 全量测试
+python -m pytest tests v2/tests -q   # 31 passed
 ```
 
-### v2 评测与已知局限
+### v2 验证结果与已知局限
 
-`v2/eval/cases.jsonl` 当前含 8 条从 `src/evaluate.py` 迁移的 v1 baseline + 3 条分层 schema 示例（`v2-demo-*`，非真实标注数据）。完成后的对比报告将写入 `reports/`，包含：任务成功率、工具调用准确率、Hit@1、MRR@3、P95 延迟、平均 token 成本。v1 的 8 条用例样本量有限、规范库为离线示例数据，尚未接真实 LLM 与长程多步任务。
+- `python -m pytest tests v2/tests -q` → **31 passed**（v1 25 + v2 6）
+- `/v2/eval` → 8 条 baseline 意图准确率 100%、工具准确率 100%（8/8 功能验证，样本量有限）
+- `/v2/task` 已验证单工具检索、多步 `{{prev.level}}` 注入、checkpoint 按 `task_id` 回查、无 API Key 返回 401
+- `v2/eval/cases.jsonl` 含 8 条迁移的 v1 baseline + 3 条分层 schema 示例（`v2-demo-*`，非真实标注数据）
+- 局限：checkpointer 为进程内 `MemorySaver`（重启即失）；未接 MCP / SQLite / 异步幂等 / Langfuse / 真实 LLM，规范库为离线示例数据
 

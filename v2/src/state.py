@@ -9,8 +9,10 @@ from typing import TypedDict
 
 class AgentState(TypedDict):
     task_id: str
+    session_id: str
     user_input: str
-    plan: list[str]
+    intent: str
+    plan: list[dict]
     messages: list[dict]
     tool_calls: list[dict]
     tool_results: list[dict]
@@ -18,6 +20,7 @@ class AgentState(TypedDict):
     memory: dict
     reflections: list[str]
     step_count: int
+    max_steps: int
     token_budget: int
     final_answer: str | None
     status: str  # running | waiting_confirm | success | failed
